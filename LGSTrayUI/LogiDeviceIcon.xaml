@@ -1,25 +1,23 @@
-<UserControl x:Class="LGSTrayUI.LogiDeviceIcon"
-             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
-             xmlns:tb="http://www.hardcodet.net/taskbar"
-             xmlns:local="clr-namespace:LGSTrayUI"
-             xmlns:lgstraycore="clr-namespace:LGSTrayCore;assembly=LGSTrayCore"
-             d:DataContext="{d:DesignInstance Type=lgstraycore:LogiDevice}"
-             mc:Ignorable="d">
+<UserControl x:Class="LGSTrayUI.LogiDeviceIcon" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008" xmlns:tb="http://www.hardcodet.net/taskbar"
+             xmlns:local="clr-namespace:LGSTrayUI" xmlns:lgstraycore="clr-namespace:LGSTrayCore;assembly=LGSTrayCore"
+             d:DataContext="{d:DesignInstance Type=lgstraycore:LogiDevice}" mc:Ignorable="d">
     <UserControl.Resources>
-        <Border x:Key="PowerTrayCustomTrayToolTipContent"
-                BorderThickness="1"
-                CornerRadius="5"
-                BorderBrush="{DynamicResource BorderBrushSoft}"
-                Background="{DynamicResource TooltipBackgroundBrush}">
-            <TextBlock Margin="5"
-                       Text="{Binding Path=DisplayToolTipString}"
-                       Foreground="{DynamicResource TextBrush}"/>
+        <Border x:Key="PowerTrayCustomTrayToolTipContent" BorderThickness="1" CornerRadius="8" Padding="9,5" MaxWidth="480"
+                IsHitTestVisible="False" UseLayoutRounding="True" SnapsToDevicePixels="True" TextOptions.TextFormattingMode="Display"
+                TextElement.FontFamily="{DynamicResource UIFontFamily}" TextElement.FontSize="{DynamicResource UIMenuFontSize}"
+                AutomationProperties.Name="{Binding DisplayToolTipString}" Background="{DynamicResource TooltipBackgroundBrush}"
+                BorderBrush="{DynamicResource BorderBrushSoft}">
+            <Grid VerticalAlignment="Center">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="{Binding BaseDisplayName}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                <TextBlock Grid.Column="1" Text="{Binding HoverCharge}" Style="{StaticResource TrayCharge}" Margin="10,0,0,0"/>
+            </Grid>
         </Border>
     </UserControl.Resources>
-
-    <tb:TaskbarIcon x:Name="taskbarIcon"
-                    ContextMenu="{StaticResource SysTrayMenu}"/>
+    <tb:TaskbarIcon x:Name="taskbarIcon" ContextMenu="{StaticResource SysTrayMenu}"/>
 </UserControl>

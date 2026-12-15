@@ -1,0 +1,13 @@
+global using LGSTrayHID.Features;
+global using LGSTrayHID.HidApi;
+global using LGSTrayPrimitives.IPC;
+global using LGSTrayPrimitives.MessageStructs;
+global using LGSTrayPrimitives;
+global using Microsoft.Extensions.Hosting;
+global using System.Diagnostics;
+global using System.Runtime.CompilerServices;
+global using System.Runtime.InteropServices;
+global using System.Security.Cryptography;
+global using System.Text.Json;
+global using System.Text;
+global using System.Threading.Channels;

@@ -1,595 +1,268 @@
-﻿using LGSTrayPrimitives;
-using LGSTrayPrimitives.MessageStructs;
-using LGSTrayHID.Features;
-using System.Text;
-
 using static LGSTrayHID.HidppDevices;
-
 #if DEBUG
 using Log = System.Console;
 #else
 using Log = System.Diagnostics.Debug;
 #endif
 
-namespace LGSTrayHID
-{
-    public class HidppDevice
-    {
-        private readonly SemaphoreSlim _initSemaphore = new(1, 1);
-        private readonly object _batteryStateSync = new();
-        private readonly AdaptiveBatteryPollSchedule _batteryPollSchedule = new();
-        private Func<HidppDevice, Task<BatteryUpdateReturn?>>? _getBatteryAsync;
-        private ushort? _selectedBatteryFeatureId;
-
-        public string DeviceName { get; private set; } = string.Empty;
-        public int DeviceType { get; private set; } = 3;
-        public string Identifier { get; private set; } = string.Empty;
-
-        private BatteryUpdateReturn lastBatteryReturn;
-        private bool _hasBatteryState;
-        private DateTimeOffset lastUpdate = DateTimeOffset.MinValue;
-        private bool _offlineSignalled;
-        private int _consecutiveFailures;
-        private HidppDeviceIdentity? _identity;
-
-        internal bool IsOffline => _offlineSignalled;
-
-        private readonly HidppDevices _parent;
-        public HidppDevices Parent => _parent;
-
-        private readonly byte _deviceIdx;
-        public byte DeviceIdx => _deviceIdx;
-
-        private readonly Dictionary<ushort, byte> _featureMap = [];
-        public Dictionary<ushort, byte> FeatureMap => _featureMap;
-
-        public HidppDevice(HidppDevices parent, byte deviceIdx)
-        {
-            _parent = parent;
-            _deviceIdx = deviceIdx;
-        }
-
-        private static bool HasParams(Hidpp20 message, int count)
-        {
-            return message.Length >= 4 + count && message.GetFeatureIndex() != 0x8F;
-        }
-
-        public async Task InitAsync()
-        {
-            await _initSemaphore.WaitAsync();
-            try
-            {
-                Hidpp20 ret;
-
-                // Require two quick, consecutive replies, then let the existing bounded
-                // rediscovery schedules handle endpoints that are not ready yet.
-                for (int i = 0; i < 2; i++)
-                {
-                    if (!await _parent.Ping20(
-                        _deviceIdx,
-                        100,
-                        maxAttempts: 1
-                    ))
-                    {
-                        return;
-                    }
-                }
-
-                // Find 0x0001 IFeatureSet
-                ret = await _parent.WriteRead20(_parent.DevShort, new byte[7] { 0x10, _deviceIdx, 0x00, 0x00 | SW_ID, 0x00, 0x01, 0x00 });
-                if (!HasParams(ret, 1)) { return; }
-                _featureMap[0x0001] = ret.GetParam(0);
-
-                // Get Feature Count
-                ret = await _parent.WriteRead20(_parent.DevShort, new byte[7] { 0x10, _deviceIdx, _featureMap[0x0001], 0x00 | SW_ID, 0x00, 0x00, 0x00 });
-                if (!HasParams(ret, 1)) { return; }
-                int featureCount = Math.Min((int)ret.GetParam(0), 64);
-
-                // Enumerate Features
-                for (byte i = 0; i < featureCount; i++)
-                {
-                    ret = await _parent.WriteRead20(_parent.DevShort, new byte[7] { 0x10, _deviceIdx, _featureMap[0x0001], 0x10 | SW_ID, i, 0x00, 0x00 });
-                    if (!HasParams(ret, 2)) { continue; }
-                    ushort featureId = (ushort)((ret.GetParam(0) << 8) + ret.GetParam(1));
-
-                    _featureMap[featureId] = i;
-                }
-
-                await InitPopulateAsync();
+namespace LGSTrayHID;
+public class HidppDevice(HidppDevices parent, byte deviceIdx) {
+    private readonly SemaphoreSlim _initSemaphore = new(1, 1);
+    private readonly object _batteryStateSync = new();
+    private readonly AdaptiveBatteryPollSchedule _batteryPollSchedule = new();
+    private ushort? _selectedBatteryFeatureId;
+    public string DeviceName { get; private set; } = string.Empty;
+    public int DeviceType { get; private set; } = 3;
+    public string Identifier { get; private set; } = string.Empty;
+    private BatteryUpdateReturn lastBatteryReturn;
+    private bool _hasBatteryState;
+    private DateTimeOffset lastUpdate = DateTimeOffset.MinValue;
+    private bool _offlineSignalled;
+    private int _consecutiveFailures;
+    private HidppDeviceIdentity? _identity;
+    internal bool IsOffline => _offlineSignalled;
+    public HidppDevices Parent => parent;
+    public byte DeviceIdx => deviceIdx;
+    private static readonly ushort[] BatteryFeatures = [0x1000, 0x1001, 0x1004, 0x1F20];
+    private Dictionary<ushort, byte> _featureMap = [];
+    public Dictionary<ushort, byte> FeatureMap => Volatile.Read(ref _featureMap);
+    private static bool HasParams(Hidpp20 message, int count) =>
+        message.Length >= 4 + count && message.GetFeatureIndex() is not (0x8F or 0xFF);
+    public async Task InitAsync() {
+        await _initSemaphore.WaitAsync();
+        try {
+            // Require two quick, consecutive replies, then let the existing bounded
+            // rediscovery schedules handle endpoints that are not ready yet.
+            for (int i = 0; i < 2; i++) {
+                if (!await parent.Ping20(deviceIdx, 100, maxAttempts: 1)) return;
             }
-            finally
-            {
-                _initSemaphore.Release();
+            var features = await ReadFeatureMapAsync(deviceIdx, frame => parent.WriteRead20(parent.DevShort, frame));
+            if (features == null) return;
+            Volatile.Write(ref _featureMap, features);
+            await InitPopulateAsync();
+        } finally { _initSemaphore.Release(); }
+    }
+
+    internal static async Task<Dictionary<ushort, byte>?> ReadFeatureMapAsync(byte slot, Func<byte[], Task<Hidpp20>> request) {
+        async Task<byte> Lookup(ushort id) {
+            var reply = await request([0x10, slot, 0, SW_ID, (byte)(id >> 8), (byte)id, 0]);
+            return HasParams(reply, 1) && reply.GetParam(0) != byte.MaxValue ? reply.GetParam(0) : (byte)0;
+        }
+        byte featureSet = await Lookup(0x0001);
+        if (featureSet == 0) return null;
+        var countReply = await request([0x10, slot, featureSet, SW_ID, 0, 0, 0]);
+        if (!HasParams(countReply, 1)) return null;
+        // IFeatureSet excludes the root. Its final index equals GetCount().
+        int count = countReply.GetParam(0);
+        const int scanLimit = 64;
+        Dictionary<ushort, byte> map = new() { [0] = 0, [1] = featureSet };
+        for (int index = 1; index <= Math.Min(count, scanLimit); index++) {
+            var reply = await request([0x10, slot, featureSet, 0x10 | SW_ID, (byte)index, 0, 0]);
+            if (!HasParams(reply, 2)) continue;
+            ushort id = (ushort)((reply.GetParam(0) << 8) | reply.GetParam(1));
+            if (id != 0) map[id] = (byte)index;
+        }
+        if (count > scanLimit) {
+            // Keep discovery bounded while allowing later name, identity, and battery features.
+            ushort[] needed = [0x0003, 0x0005, .. BatteryFeatures];
+            foreach (ushort id in needed) {
+                if (map.ContainsKey(id)) continue;
+                byte index = await Lookup(id);
+                if (index != 0) map[id] = index;
             }
         }
-
-        [System.Diagnostics.CodeAnalysis.SuppressMessage("Style", "IDE0018:Inline variable declaration")]
-        private async Task InitPopulateAsync()
-        {
-            Hidpp20 ret;
-            byte featureId;
-
-            // Device name
-            if (_featureMap.TryGetValue(0x0005, out featureId))
-            {
-                ret = await _parent.WriteRead20(_parent.DevShort, new byte[7] { 0x10, _deviceIdx, featureId, 0x00 | SW_ID, 0x00, 0x00, 0x00 });
-                if (!HasParams(ret, 1)) { return; }
-                int nameLength = ret.GetParam(0);
-
-                List<byte> nameBytes = new(nameLength);
-
-                while (nameBytes.Count < nameLength)
-                {
-                    ret = await _parent.WriteRead20(_parent.DevShort, new byte[7] { 0x10, _deviceIdx, featureId, 0x10 | SW_ID, (byte)nameBytes.Count, 0x00, 0x00 });
-                    if (!HasParams(ret, 1)) { return; }
-
-                    byte[] parameters = ret.GetParams().ToArray();
-                    int bytesToRead = Math.Min(nameLength - nameBytes.Count, parameters.Length);
-                    if (bytesToRead <= 0)
-                    {
-                        return;
-                    }
-                    nameBytes.AddRange(parameters[..bytesToRead].ToArray());
-                }
-
-                DeviceName = Encoding.UTF8.GetString([.. nameBytes]).TrimEnd('\0');
-
-                foreach (var tag in GlobalSettings.settings.DisabledDevices)
-                {
-                    if (DeviceName.Contains(tag, StringComparison.OrdinalIgnoreCase))
-                    {
-                        Log.WriteLine($"{DeviceName} is marked as disabled");
-                        return;
-                    }
-                };
-
-                ret = await _parent.WriteRead20(_parent.DevShort, new byte[7] { 0x10, _deviceIdx, featureId, 0x20 | SW_ID, 0x00, 0x00, 0x00 });
-                if (HasParams(ret, 1))
-                {
-                    DeviceType = ret.GetParam(0);
-                }
-
-                DeviceType = (int)KnownLogitechDevices.GetDeviceType(DeviceName, (DeviceType)DeviceType, _parent.ProductId);
-                DeviceName = KnownLogitechDevices.GetDisplayName(DeviceName, (DeviceType)DeviceType, _parent.ProductId);
+        return map;
+    }
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Style", "IDE0018:Inline variable declaration")]
+    private async Task InitPopulateAsync() {
+        Task<Hidpp20> Query(byte feature, byte function = 0, byte offset = 0) =>
+            parent.WriteRead20(parent.DevShort, new byte[] { 0x10, deviceIdx, feature, (byte)(function | SW_ID), offset, 0, 0 });
+        if (!_featureMap.TryGetValue(0x0005, out var nameIndex)) return;
+        var length = await Query(nameIndex);
+        if (!HasParams(length, 1)) return;
+        byte[] name = new byte[length.GetParam(0)];
+        for (int offset = 0; offset < name.Length;) {
+            var chunk = await Query(nameIndex, 0x10, (byte)offset);
+            if (!HasParams(chunk, 1)) return;
+            int count = Math.Min(name.Length - offset, chunk.Length - 4);
+            chunk.GetParams()[..count].CopyTo(name.AsSpan(offset));
+            offset += count;
+        }
+        DeviceName = Encoding.UTF8.GetString(name).TrimEnd('\0');
+        if (GlobalSettings.settings.DisabledDevices.Any(tag => DeviceName.Contains(tag, StringComparison.OrdinalIgnoreCase))) {
+            Log.WriteLine($"{DeviceName} is marked as disabled");
+            return;
+        }
+        var type = await Query(nameIndex, 0x20);
+        if (HasParams(type, 1)) DeviceType = type.GetParam(0);
+        DeviceType = (int)KnownLogitechDevices.GetDeviceType(DeviceName, (DeviceType)DeviceType, parent.ProductId);
+        DeviceName = KnownLogitechDevices.GetDisplayName(DeviceName, (DeviceType)DeviceType, parent.ProductId);
+        if (_featureMap.TryGetValue(0x0003, out var infoIndex)) {
+            var info = await Query(infoIndex);
+            byte[]? parameters = HasParams(info, 15) ? info.GetParams().ToArray() : null;
+            byte[]? rawSerial = null, serial = null;
+            if (parameters != null && (parameters[14] & 1) != 0) {
+                var reply = await Query(infoIndex, 0x20);
+                rawSerial = ToBytes(reply);
+                if (HasParams(reply, 1)) serial = reply.GetParams()[..Math.Min(11, reply.Length - 4)].ToArray();
             }
-            else
-            {
-                // Device does not have a name/Hidpp error ignore it
-                return;
-            }
-
-            if (_featureMap.TryGetValue(0x0003, out featureId))
-            {
-                byte[]? deviceInfoRawResponse;
-                byte[]? deviceInfoParams = null;
-                byte[]? serialRawResponse = null;
-                byte[]? serialParams = null;
-
-                ret = await _parent.WriteRead20(_parent.DevShort, new byte[7] { 0x10, _deviceIdx, featureId, 0x00 | SW_ID, 0x00, 0x00, 0x00 });
-                deviceInfoRawResponse = ToBytes(ret);
-                if (HasParams(ret, 15))
-                {
-                    deviceInfoParams = ret.GetParams().ToArray();
-                    if ((ret.GetParam(14) & 0x1) == 0x1)
-                    {
-                        ret = await _parent.WriteRead20(_parent.DevShort, new byte[7] { 0x10, _deviceIdx, featureId, 0x20 | SW_ID, 0x00, 0x00, 0x00 });
-                        serialRawResponse = ToBytes(ret);
-                        if (HasParams(ret, 1))
-                        {
-                            byte[] responseParams = ret.GetParams().ToArray();
-                            serialParams = responseParams[..Math.Min(11, responseParams.Length)];
-                        }
-                    }
-                }
-
-                _identity = HidppDeviceIdentity.FromDeviceInformation(
-                    DeviceName,
-                    _parent.ProductId,
-                    _deviceIdx,
-                    _parent.InterfaceNumber,
-                    _parent.ReceiverStableId,
-                    _parent.PersistentEndpointAlias,
-                    deviceInfoRawResponse,
-                    deviceInfoParams,
-                    serialRawResponse,
-                    serialParams
-                );
-                Identifier = _identity.Identifier;
-            }
-            else
-            {
-                _identity = HidppDeviceIdentity.CreateFallback(
-                    DeviceName,
-                    _parent.ProductId,
-                    _deviceIdx,
-                    _parent.InterfaceNumber,
-                    _parent.ReceiverStableId,
-                    _parent.PersistentEndpointAlias,
-                    null,
-                    null,
-                    "deviceInformationFeatureMissing"
-                );
-                Identifier = _identity.Identifier;
-            }
+            _identity = HidppDeviceIdentity.FromDeviceInformation(DeviceName, parent.ProductId, deviceIdx,
+                parent.InterfaceNumber, parent.ReceiverStableId, parent.PersistentEndpointAlias,
+                ToBytes(info), parameters, rawSerial, serial);
+        } else
+              _identity = HidppDeviceIdentity.CreateFallback(DeviceName, parent.ProductId, deviceIdx, parent.InterfaceNumber,
+                parent.ReceiverStableId, parent.PersistentEndpointAlias, null, null, "deviceInformationFeatureMissing");
+        Identifier = _identity.Identifier;
 
 #if DEBUG
-            Log.WriteLine("---");
-            Log.WriteLine(DeviceName + " Ready");
-            Log.WriteLine(Identifier);
-            foreach ((ushort featureIdItr, string featureDesc) in new (ushort, string)[]
-            {
-                (0x1000, "Battery Unified Level"),
-                (0x1001, "Battery Voltage"),
-                (0x1004, "Unified Battery"),
-                (0x1F20, "ADC Measurement"),
-            })
-            {
-                if (_featureMap.ContainsKey(featureIdItr))
-                {
-                    Log.WriteLine($"0x{featureIdItr:X} - {featureDesc} Found");
-                }
-            }
-            Log.WriteLine("---");
+        Log.WriteLine("---");
+        Log.WriteLine(DeviceName + " Ready");
+        Log.WriteLine(Identifier);
+        foreach ((ushort featureIdItr, string featureDesc) in new (ushort, string)[] {
+            (0x1000, "Battery Unified Level"), (0x1001, "Battery Voltage"), (0x1004, "Unified Battery"),
+            (0x1F20, "ADC Measurement"),
+        }) {
+            if (_featureMap.ContainsKey(featureIdItr)) Log.WriteLine($"0x{featureIdItr:X} - {featureDesc} Found");
+        }
+        Log.WriteLine("---");
 #endif
-
-            _selectedBatteryFeatureId = SelectBatteryFeatureId();
-            _getBatteryAsync = _selectedBatteryFeatureId switch
-            {
-                0x1000 => Battery1000.GetBatteryAsync,
-                0x1001 => Battery1001.GetBatteryAsync,
-                0x1004 => Battery1004.GetBatteryAsync,
-                0x1F20 => Battery1F20.GetBatteryAsync,
-                _ => null
-            };
-
-            _parent.RecordDeviceDiscovery(
-                $"0x{_deviceIdx:X2}",
-                DeviceName,
-                (DeviceType)DeviceType,
-                Identifier,
-                _featureMap,
-                GetSelectedBatteryFeature(),
-                null,
-                _identity
-            );
-
-            SignalOnline();
-
-            BatteryUpdateReturn? initialBattery = null;
-            if (_getBatteryAsync != null)
-            {
-                BatteryUpdateReturn? rawInitialBattery = await ReadBatteryAsync();
-                if (rawInitialBattery.HasValue && TryValidateBattery(rawInitialBattery.Value, out BatteryUpdateReturn validatedInitialBattery))
-                {
-                    initialBattery = validatedInitialBattery;
-                    ResetTransportFailures();
-                }
-                if (initialBattery == null)
-                {
-                    _parent.RecordDeviceDiscovery(
-                        $"0x{_deviceIdx:X2}",
-                        DeviceName,
-                        (DeviceType)DeviceType,
-                        Identifier,
-                        _featureMap,
-                        GetSelectedBatteryFeature(),
-                        "batteryReadFailed",
-                        _identity
-                    );
-                }
-            }
-
-            if (initialBattery.HasValue)
-            {
-                _parent.RecordDeviceDiscovery(
-                    $"0x{_deviceIdx:X2}",
-                    DeviceName,
-                    (DeviceType)DeviceType,
-                    Identifier,
-                    _featureMap,
-                    GetSelectedBatteryFeature(),
-                    initialBattery.Value.batteryPercentage.ToString("0.##"),
-                    _identity
-                );
-                SignalBatteryUpdate(initialBattery.Value, true);
-            }
-
-            bool delayFirstBatteryRetry = _getBatteryAsync != null && !initialBattery.HasValue;
-
-            Task pollTask = Task.Run(async () =>
-            {
-                CancellationToken cancellationToken = Parent.LifetimeToken;
-                if (_getBatteryAsync == null) { return; }
-
-                if (delayFirstBatteryRetry)
-                {
-                    try
-                    {
-                        await Task.Delay(1000, cancellationToken);
-                    }
-                    catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-                    {
-                        return;
-                    }
-                }
-
-                await BatteryPollingLoop.RunAsync(
-                    token => _batteryPollSchedule.WaitUntilDueAsync(
-                        GetLastUpdate,
-                        GetBatteryPollInterval,
-                        token
-                    ),
-                    _ => UpdateBattery(),
-                    TimeSpan.FromSeconds(GlobalSettings.settings.RetryTime),
-                    ex => NativeDiagnosticsStore.RecordError(
-                        $"Battery poll failed for {NativeDiagnosticsStore.HashForDiagnostics(Identifier)}: {ex.GetType().Name}: {ex.Message}"
-                    ),
-                    cancellationToken
-                );
-            }, Parent.LifetimeToken);
-            Parent.TrackBackgroundTask(pollTask);
-        }
-
-        public async Task UpdateBattery(bool forceIpcUpdate = false)
-        {
-            if (Parent.Disposed) { return; }
-            if (_getBatteryAsync == null) { return; }
-
-            if (!await Parent.Ping20(_deviceIdx, 250, false))
-            {
-                RegisterTransportFailure("pingFailed");
-                return;
-            }
-
-            BatteryUpdateReturn? ret = await ReadBatteryAsync();
-            if (!ret.HasValue || !TryValidateBattery(ret.Value, out BatteryUpdateReturn validated))
-            {
-                RegisterTransportFailure(ret.HasValue ? "invalidBatteryPayload" : "batteryUnavailable");
-                return;
-            }
-
+        _selectedBatteryFeatureId = SelectBatteryFeatureId();
+        void RecordDiscovery(string? reading) => parent.RecordDeviceDiscovery(
+            $"0x{deviceIdx:X2}", DeviceName, (DeviceType)DeviceType, Identifier,
+            _featureMap, GetSelectedBatteryFeature(), reading, _identity);
+        RecordDiscovery(null);
+        SignalOnline();
+        if (!_selectedBatteryFeatureId.HasValue) return;
+        BatteryUpdateReturn? initialBattery = await ReadBatteryAsync();
+        bool delayFirstBatteryRetry = initialBattery is not { IsValid: true };
+        if (initialBattery is { IsValid: true } battery) {
             ResetTransportFailures();
-            SignalBatteryUpdate(validated, forceIpcUpdate);
+            RecordDiscovery(battery.batteryPercentage.ToString("0.##"));
+            SignalBatteryUpdate(battery, true);
+        } else RecordDiscovery("batteryReadFailed");
+        parent.TrackBackgroundTask(Task.Run(async () => {
+            var token = parent.LifetimeToken;
+            if (delayFirstBatteryRetry) await Task.Delay(1000, token);
+            await BatteryPollingLoop.RunAsync(
+                ct => _batteryPollSchedule.WaitUntilDueAsync(GetLastUpdate, GetBatteryPollInterval, ct),
+                _ => UpdateBattery(), TimeSpan.FromSeconds(GlobalSettings.settings.RetryTime),
+                ex => NativeDiagnosticsStore.RecordError($"Battery poll failed for {DiagnosticId}: {ex.GetType().Name}: {ex.Message}"), token);
+        }, parent.LifetimeToken));
+    }
+    private string DiagnosticId => NativeDiagnosticsStore.HashForDiagnostics(Identifier);
+    public async Task UpdateBattery(bool forceIpcUpdate = false) {
+        if (parent.Disposed || !_selectedBatteryFeatureId.HasValue) return;
+        if (!await Parent.Ping20(deviceIdx, 250, false)) {
+            RegisterTransportFailure("pingFailed");
+            return;
         }
-
-        private async Task<BatteryUpdateReturn?> ReadBatteryAsync()
-        {
-            if (Parent.Disposed) { return null; }
-            if (_getBatteryAsync == null) { return null; }
-
-            return await _getBatteryAsync.Invoke(this);
+        BatteryUpdateReturn? ret = await ReadBatteryAsync();
+        if (ret is not { IsValid: true } validated) {
+            RegisterTransportFailure(ret.HasValue ? "invalidBatteryPayload" : "batteryUnavailable");
+            return;
         }
+        ResetTransportFailures();
+        SignalBatteryUpdate(validated, forceIpcUpdate);
+    }
+    private Task<BatteryUpdateReturn?> ReadBatteryAsync() => !Parent.Disposed && _selectedBatteryFeatureId is ushort featureId
+            ? BatteryFeature.ReadAsync(this, featureId) : Task.FromResult<BatteryUpdateReturn?>(null);
+    private string? GetSelectedBatteryFeature() => _selectedBatteryFeatureId.HasValue ? $"0x{_selectedBatteryFeatureId.Value:X4}" : null;
+    private ushort? SelectBatteryFeatureId() {
+        foreach (ushort id in BatteryFeatures) if (FeatureMap.ContainsKey(id)) return id;
+        return null;
+    }
+    private DateTimeOffset GetLastUpdate() { lock (_batteryStateSync) return lastUpdate; }
 
-        private string? GetSelectedBatteryFeature()
-        {
-            return _selectedBatteryFeatureId.HasValue
-                ? $"0x{_selectedBatteryFeatureId.Value:X4}"
-                : null;
-        }
-
-        private ushort? SelectBatteryFeatureId()
-        {
-            if (FeatureMap.ContainsKey(0x1000)) { return 0x1000; }
-            if (FeatureMap.ContainsKey(0x1001)) { return 0x1001; }
-            if (FeatureMap.ContainsKey(0x1004)) { return 0x1004; }
-            if (FeatureMap.ContainsKey(0x1F20)) { return 0x1F20; }
-            return null;
-        }
-
-        private DateTimeOffset GetLastUpdate()
-        {
-            lock (_batteryStateSync)
-            {
-                return lastUpdate;
-            }
-        }
-
-        private TimeSpan GetBatteryPollInterval()
-        {
+    private TimeSpan GetBatteryPollInterval() {
 #if DEBUG
-            return TimeSpan.FromSeconds(1);
+        return TimeSpan.FromSeconds(1);
 #else
-            return AdaptiveBatteryPollingPolicy.GetPollInterval(
-                new AdaptiveBatteryPollingSettings(
-                    GlobalSettings.settings.PollPeriod,
-                    GlobalSettings.settings.DischargingPollPeriod,
-                    GlobalSettings.settings.ChargingPollPeriod,
-                    GlobalSettings.settings.LowBatteryPollPeriod,
-                    GlobalSettings.settings.LowBatteryPollThreshold
-                ),
-                GetBatteryPollingState()
-            );
+        return AdaptiveBatteryPollingPolicy.GetPollInterval(new AdaptiveBatteryPollingSettings(
+                GlobalSettings.settings.PollPeriod, GlobalSettings.settings.DischargingPollPeriod,
+                GlobalSettings.settings.ChargingPollPeriod, GlobalSettings.settings.LowBatteryPollPeriod,
+                GlobalSettings.settings.LowBatteryPollThreshold), GetBatteryPollingState());
 #endif
+    }
+    private AdaptiveBatteryPollingState GetBatteryPollingState() {
+        lock (_batteryStateSync)
+            return new AdaptiveBatteryPollingState(_hasBatteryState, lastBatteryReturn.batteryPercentage, lastBatteryReturn.status);
+    }
+    internal bool TryHandleBatteryNotification(ReadOnlySpan<byte> frame) {
+        if (!_selectedBatteryFeatureId.HasValue ||
+            !FeatureMap.TryGetValue(_selectedBatteryFeatureId.Value, out byte featureIndex) ||
+            !HidppBatteryNotificationCodec.TryDecode(frame, deviceIdx, _selectedBatteryFeatureId.Value, featureIndex,
+                out HidppBatteryNotification notification)) return false;
+        if (!notification.Battery.HasValue || string.IsNullOrWhiteSpace(Identifier)) return true;
+        if (notification.Battery is { IsValid: true } validated) SignalBatteryUpdate(validated, false);
+        else
+            NativeDiagnosticsStore.RecordError(
+                $"Invalid HID++ battery event for {DiagnosticId} feature=0x{notification.FeatureId:X4}.");
+        return true;
+    }
+    private static byte[] ToBytes(Hidpp20 message) => message.Length == 0 ? [] : (byte[])message;
+    internal async Task<bool> ProbePresenceAsync(bool forcePublish = false) {
+        if (Parent.Disposed || string.IsNullOrWhiteSpace(Identifier)) return false;
+        if (!await Parent.Ping20(deviceIdx, 250, false)) {
+            RegisterTransportFailure("presencePingFailed");
+            return false;
         }
-
-        private AdaptiveBatteryPollingState GetBatteryPollingState()
-        {
-            lock (_batteryStateSync)
-            {
-                return new AdaptiveBatteryPollingState(
-                    _hasBatteryState,
-                    lastBatteryReturn.batteryPercentage,
-                    lastBatteryReturn.status
-                );
-            }
+        bool wasOffline = _offlineSignalled;
+        ResetTransportFailures();
+        if (wasOffline || forcePublish) {
+            SignalOnline();
+            BatteryUpdateReturn? battery = await ReadBatteryAsync();
+            if (battery is { IsValid: true } validated) SignalBatteryUpdate(validated, true);
         }
+        return true;
+    }
 
-        internal bool TryHandleBatteryNotification(ReadOnlySpan<byte> frame)
-        {
-            if (!_selectedBatteryFeatureId.HasValue ||
-                !FeatureMap.TryGetValue(_selectedBatteryFeatureId.Value, out byte featureIndex) ||
-                !HidppBatteryNotificationCodec.TryDecode(
-                    frame,
-                    _deviceIdx,
-                    _selectedBatteryFeatureId.Value,
-                    featureIndex,
-                    out HidppBatteryNotification notification
-                ))
-            {
-                return false;
-            }
-
-            if (!notification.Battery.HasValue || string.IsNullOrWhiteSpace(Identifier))
-            {
-                return true;
-            }
-
-            if (TryValidateBattery(notification.Battery.Value, out BatteryUpdateReturn validated))
-            {
-                SignalBatteryUpdate(validated, false);
-            }
-            else
-            {
-                NativeDiagnosticsStore.RecordError(
-                    $"Invalid HID++ battery event for {NativeDiagnosticsStore.HashForDiagnostics(Identifier)} feature=0x{notification.FeatureId:X4}."
-                );
-            }
-
-            return true;
-        }
-
-        private static byte[] ToBytes(Hidpp20 message) => message.Length == 0 ? [] : (byte[])message;
-
-        internal async Task<bool> ProbePresenceAsync(bool forcePublish = false)
-        {
-            if (Parent.Disposed || string.IsNullOrWhiteSpace(Identifier))
-            {
-                return false;
-            }
-
-            if (!await Parent.Ping20(_deviceIdx, 250, false))
-            {
-                RegisterTransportFailure("presencePingFailed");
-                return false;
-            }
-
+    private void SignalBatteryUpdate(BatteryUpdateReturn batStatus, bool forceIpcUpdate) {
+        UpdateMessage? updateMessage = null;
+        lock (_batteryStateSync) {
+            batStatus = HidppBatteryNotificationCodec.PreserveKnownPercentage(_selectedBatteryFeatureId, batStatus,
+                _hasBatteryState ? lastBatteryReturn : null);
             bool wasOffline = _offlineSignalled;
-            ResetTransportFailures();
-            if (wasOffline || forcePublish)
-            {
-                SignalOnline();
-                BatteryUpdateReturn? battery = await ReadBatteryAsync();
-                if (battery.HasValue && TryValidateBattery(battery.Value, out BatteryUpdateReturn validated))
-                {
-                    SignalBatteryUpdate(validated, true);
-                }
-            }
-
-            return true;
-        }
-
-        private void SignalBatteryUpdate(BatteryUpdateReturn batStatus, bool forceIpcUpdate)
-        {
-            UpdateMessage? updateMessage = null;
-            lock (_batteryStateSync)
-            {
-                batStatus = HidppBatteryNotificationCodec.PreserveKnownPercentage(
-                    _selectedBatteryFeatureId,
-                    batStatus,
-                    _hasBatteryState ? lastBatteryReturn : null
-                );
-
-                bool wasOffline = _offlineSignalled;
-                lastUpdate = DateTimeOffset.Now;
-                _offlineSignalled = false;
-                _consecutiveFailures = 0;
-
-                bool shouldPublish = DeviceTransportPolicy.ShouldPublishUpdate(
-                    forceIpcUpdate,
-                    wasOffline,
-                    batStatus,
-                    lastBatteryReturn
-                );
-                lastBatteryReturn = batStatus;
-                _hasBatteryState = true;
-                if (shouldPublish)
-                {
-                    updateMessage = new UpdateMessage(
-                        Identifier,
-                        batStatus.batteryPercentage,
-                        batStatus.status,
-                        batStatus.batteryMVolt,
-                        lastUpdate
-                    );
-                }
-            }
-
-            _batteryPollSchedule.Reschedule();
-            if (updateMessage == null)
-            {
-                return;
-            }
-
-            HidppManagerContext.Instance.SignalDeviceEvent(
-                IPCMessageType.UPDATE,
-                updateMessage
-            );
-        }
-
-        internal void SignalOnline()
-        {
-            if (string.IsNullOrWhiteSpace(Identifier))
-            {
-                return;
-            }
-
+            lastUpdate = DateTimeOffset.Now;
             _offlineSignalled = false;
             _consecutiveFailures = 0;
-            HidppManagerContext.Instance.SignalDeviceEvent(
-                IPCMessageType.INIT,
-                new InitMessage(Identifier, DeviceName, _getBatteryAsync != null, (DeviceType)DeviceType)
-            );
+            bool shouldPublish = DeviceTransportPolicy.ShouldPublishUpdate(forceIpcUpdate, wasOffline, batStatus,
+                lastBatteryReturn);
+            lastBatteryReturn = batStatus;
+            _hasBatteryState = true;
+            if (shouldPublish)
+                updateMessage = new UpdateMessage(Identifier, batStatus.batteryPercentage, batStatus.status,
+                    batStatus.batteryMVolt, lastUpdate);
         }
+        _batteryPollSchedule.Reschedule();
+        if (updateMessage == null) return;
+        HidppManagerContext.Instance.SignalDeviceEvent(IPCMessageType.UPDATE, updateMessage);
+    }
 
-        private void RegisterTransportFailure(string reason)
-        {
-            int failures = Interlocked.Increment(ref _consecutiveFailures);
-            NativeDiagnosticsStore.AddEvent($"Transport degraded for {NativeDiagnosticsStore.HashForDiagnostics(Identifier)}: {reason} ({failures}/{GlobalSettings.settings.ConsecutiveFailureThreshold})");
-            if (DeviceTransportPolicy.ShouldSignalOffline(failures, GlobalSettings.settings.ConsecutiveFailureThreshold))
-            {
-                NativeDiagnosticsStore.RecordError($"Device transport offline after {failures} failures: {reason}");
-                SignalOffline();
-                if (failures == GlobalSettings.settings.ConsecutiveFailureThreshold)
-                {
-                    Parent.RecoverTransport(reason);
-                }
-            }
+    internal void SignalOnline() {
+        if (string.IsNullOrWhiteSpace(Identifier)) return;
+        _offlineSignalled = false;
+        _consecutiveFailures = 0;
+        HidppManagerContext.Instance.SignalDeviceEvent(IPCMessageType.INIT,
+            new InitMessage(Identifier, DeviceName, _selectedBatteryFeatureId.HasValue, (DeviceType)DeviceType));
+    }
+    private void RegisterTransportFailure(string reason) {
+        int failures = Interlocked.Increment(ref _consecutiveFailures);
+        int threshold = GlobalSettings.settings.ConsecutiveFailureThreshold;
+        NativeDiagnosticsStore.AddEvent($"Transport degraded for {DiagnosticId}: {reason} ({failures}/{threshold})");
+        if (DeviceTransportPolicy.ShouldSignalOffline(failures, threshold)) {
+            NativeDiagnosticsStore.RecordError($"Device transport offline after {failures} failures: {reason}");
+            SignalOffline();
+            if (failures == threshold) Parent.RecoverTransport(reason);
         }
+    }
 
-        private void ResetTransportFailures()
-        {
-            Interlocked.Exchange(ref _consecutiveFailures, 0);
-            NativeDiagnosticsStore.RecordCommandSuccess();
-        }
-
-        private static bool TryValidateBattery(BatteryUpdateReturn value, out BatteryUpdateReturn validated)
-        {
-            validated = default;
-            if (!double.IsFinite(value.batteryPercentage) || value.batteryPercentage < 0 || value.batteryPercentage > 100)
-            {
-                return false;
-            }
-
-            validated = new BatteryUpdateReturn(
-                Math.Clamp(value.batteryPercentage, 0, 100),
-                value.status,
-                value.batteryMVolt
-            );
-            return true;
-        }
-
-        internal void SignalOffline()
-        {
-            if (_offlineSignalled)
-            {
-                return;
-            }
-
-            _offlineSignalled = true;
-            HidppManagerContext.Instance.SignalDeviceEvent(
-                IPCMessageType.OFFLINE,
-                new DeviceOfflineMessage(Identifier)
-            );
-        }
+    private void ResetTransportFailures() {
+        Interlocked.Exchange(ref _consecutiveFailures, 0);
+        NativeDiagnosticsStore.RecordCommandSuccess();
+    }
+    internal void SignalOffline() {
+        if (_offlineSignalled) return;
+        _offlineSignalled = true;
+        HidppManagerContext.Instance.SignalDeviceEvent(IPCMessageType.OFFLINE, new DeviceOfflineMessage(Identifier));
     }
 }

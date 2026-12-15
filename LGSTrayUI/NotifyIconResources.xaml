@@ -1,20 +1,12 @@
-<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-                    xmlns:local="clr-namespace:LGSTrayUI"
+<ResourceDictionary x:Class="LGSTrayUI.NotifyIconResources" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:tb="http://www.hardcodet.net/taskbar">
     <BooleanToVisibilityConverter x:Key="BoolToVisibilityConverter"/>
-
     <!-- ThemeService seeds TrayMenuResolved* at application level; each live ContextMenu receives its current palette immediately before opening. -->
 
     <ControlTemplate x:Key="TrayMenuScrollThumbTemplate" TargetType="Thumb">
-        <Border x:Name="ThumbBorder"
-                Margin="2"
-                CornerRadius="4"
-                Background="#9AA3AE"/>
+        <Border x:Name="ThumbBorder" Margin="2" CornerRadius="4" Background="#9AA3AE"/>
         <ControlTemplate.Triggers>
-            <Trigger Property="IsMouseOver" Value="True">
-                <Setter TargetName="ThumbBorder" Property="Background" Value="#748091"/>
-            </Trigger>
+            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="ThumbBorder" Property="Background" Value="#748091"/></Trigger>
         </ControlTemplate.Triggers>
     </ControlTemplate>
 
@@ -22,28 +14,20 @@
         <Setter Property="Focusable" Value="False"/>
         <Setter Property="OverridesDefaultStyle" Value="True"/>
         <Setter Property="Background" Value="Transparent"/>
-        <Setter Property="Template">
-            <Setter.Value>
-                <ControlTemplate TargetType="RepeatButton">
-                    <Border Background="Transparent"/>
-                </ControlTemplate>
-            </Setter.Value>
-        </Setter>
+        <Setter Property="Template"><Setter.Value>
+            <ControlTemplate TargetType="RepeatButton"><Border Background="Transparent"/></ControlTemplate>
+        </Setter.Value></Setter>
     </Style>
 
     <ControlTemplate x:Key="TrayMenuVerticalScrollBarTemplate" TargetType="ScrollBar">
         <Grid Width="{TemplateBinding Width}" Background="{TemplateBinding Background}">
             <Track x:Name="PART_Track" IsDirectionReversed="True">
                 <Track.DecreaseRepeatButton>
-                    <RepeatButton Command="{x:Static ScrollBar.PageUpCommand}"
-                                  Style="{StaticResource TrayMenuScrollRepeatButtonStyle}"/>
+                    <RepeatButton Command="{x:Static ScrollBar.PageUpCommand}" Style="{StaticResource TrayMenuScrollRepeatButtonStyle}"/>
                 </Track.DecreaseRepeatButton>
-                <Track.Thumb>
-                    <Thumb MinHeight="36" Template="{StaticResource TrayMenuScrollThumbTemplate}"/>
-                </Track.Thumb>
+                <Track.Thumb><Thumb MinHeight="36" Template="{StaticResource TrayMenuScrollThumbTemplate}"/></Track.Thumb>
                 <Track.IncreaseRepeatButton>
-                    <RepeatButton Command="{x:Static ScrollBar.PageDownCommand}"
-                                  Style="{StaticResource TrayMenuScrollRepeatButtonStyle}"/>
+                    <RepeatButton Command="{x:Static ScrollBar.PageDownCommand}" Style="{StaticResource TrayMenuScrollRepeatButtonStyle}"/>
                 </Track.IncreaseRepeatButton>
             </Track>
         </Grid>
@@ -56,232 +40,258 @@
         <Setter Property="Template" Value="{StaticResource TrayMenuVerticalScrollBarTemplate}"/>
     </Style>
 
+    <FontFamily x:Key="TrayGlyphFont">Segoe Fluent Icons, Segoe MDL2 Assets</FontFamily>
+    <Style x:Key="TrayGlyph" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{StaticResource TrayGlyphFont}"/>
+        <Setter Property="FontSize" Value="15"/>
+        <Setter Property="Foreground" Value="{DynamicResource TrayMenuResolvedMutedBrush}"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <Style x:Key="TrayCharge" TargetType="TextBlock">
+        <Setter Property="Text" Value="{Binding BatteryText}"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+        <Setter Property="HorizontalAlignment" Value="Right"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
+        <Setter Property="Margin" Value="12,0,0,0"/>
+        <Setter Property="Foreground" Value="{DynamicResource TrayMenuResolvedBatteryBrush}"/>
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding IsLow}" Value="True">
+                <Setter Property="Foreground" Value="{DynamicResource TrayMenuResolvedLowBrush}"/>
+            </DataTrigger>
+            <DataTrigger Binding="{Binding IsCritical}" Value="True">
+                <Setter Property="Foreground" Value="{DynamicResource TrayMenuResolvedCriticalBrush}"/>
+            </DataTrigger>
+            <DataTrigger Binding="{Binding ShowBatteryMetadata}" Value="False">
+                <Setter Property="Foreground" Value="{DynamicResource TrayMenuResolvedMutedBrush}"/>
+                <Setter Property="FontWeight" Value="Normal"/>
+                <Setter Property="FontSize" Value="{DynamicResource UIMenuFontSize}"/>
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+    <DataTemplate x:Key="TrayDeviceHeader">
+        <DockPanel>
+            <Border Width="34" Height="34" Background="{DynamicResource TrayMenuResolvedTintBrush}" CornerRadius="9" Margin="0,0,10,0">
+                <TextBlock Style="{StaticResource TrayGlyph}" FontSize="19" Text="{Binding DeviceGlyph}"
+                           HorizontalAlignment="Center" Foreground="{DynamicResource TrayMenuResolvedAccentBrush}"/>
+            </Border>
+            <TextBlock DockPanel.Dock="Right" Style="{StaticResource TrayCharge}" FontSize="16"/>
+            <TextBlock Text="{Binding BaseDisplayName}" FontWeight="SemiBold" VerticalAlignment="Center" TextWrapping="Wrap"
+                       TextTrimming="CharacterEllipsis" LineHeight="19" LineStackingStrategy="BlockLineHeight" MaxHeight="38"
+                       Foreground="{DynamicResource TrayMenuResolvedForegroundBrush}"/>
+        </DockPanel>
+    </DataTemplate>
+
     <Style x:Key="TrayMenuItemStyle" TargetType="MenuItem">
         <Setter Property="Background" Value="Transparent"/>
         <Setter Property="Foreground" Value="{DynamicResource TrayMenuResolvedForegroundBrush}"/>
-        <Setter Property="BorderBrush" Value="{DynamicResource TrayMenuResolvedBorderBrush}"/>
         <Setter Property="FontFamily" Value="{DynamicResource UIFontFamily}"/>
         <Setter Property="FontSize" Value="{DynamicResource UIMenuFontSize}"/>
-        <Setter Property="MinHeight" Value="26"/>
-        <Setter Property="MinWidth" Value="148"/>
-        <Setter Property="MaxWidth" Value="250"/>
-        <Setter Property="Padding" Value="6,0"/>
+        <Setter Property="MinHeight" Value="34"/>
+        <Setter Property="Padding" Value="10,0"/>
         <Setter Property="OverridesDefaultStyle" Value="True"/>
-        <Setter Property="Template">
-            <Setter.Value>
-                <ControlTemplate TargetType="MenuItem">
-                    <Grid>
-                        <Border x:Name="ItemBorder"
-                                Margin="0,1"
-                                Background="{TemplateBinding Background}"
-                                CornerRadius="6">
-                            <Grid MinWidth="{TemplateBinding MinWidth}"
-                                  MaxWidth="{TemplateBinding MaxWidth}"
-                                  Height="{TemplateBinding MinHeight}"
-                                  Margin="{TemplateBinding Padding}">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="10"/>
-                                </Grid.ColumnDefinitions>
-                                <ContentPresenter Grid.Column="0"
-                                                  ContentSource="Header"
-                                                  TextElement.Foreground="{TemplateBinding Foreground}"
-                                                  RecognizesAccessKey="True"
-                                                  HorizontalAlignment="Stretch"
-                                                  VerticalAlignment="Center"/>
-                                <Path x:Name="Arrow"
-                                      Grid.Column="1"
-                                      Data="M 0 0 L 4 4 L 0 8 Z"
-                                      Width="4"
-                                      Height="8"
-                                      Fill="{DynamicResource TrayMenuResolvedMutedBrush}"
-                                      HorizontalAlignment="Center"
-                                      VerticalAlignment="Center"
-                                      Visibility="Collapsed"/>
-                            </Grid>
-                        </Border>
-                        <Popup x:Name="PART_Popup"
-                               AllowsTransparency="True"
-                               Focusable="False"
-                               IsOpen="{Binding IsSubmenuOpen, RelativeSource={RelativeSource TemplatedParent}}"
-                               Placement="Right"
-                               PopupAnimation="Fade">
-                            <Border Background="{DynamicResource TrayMenuResolvedBackgroundBrush}"
-                                    BorderBrush="{DynamicResource TrayMenuResolvedBorderBrush}"
-                                    BorderThickness="1"
-                                    CornerRadius="8"
-                                    Padding="2">
-                                <ScrollViewer x:Name="SubmenuScrollViewer"
-                                              MaxHeight="{TemplateBinding MaxHeight}"
-                                              CanContentScroll="True"
-                                              HorizontalScrollBarVisibility="Disabled">
-                                    <ScrollViewer.Resources>
-                                        <Style TargetType="{x:Type ScrollBar}" BasedOn="{StaticResource TrayMenuScrollBarStyle}"/>
-                                    </ScrollViewer.Resources>
-                                    <ScrollViewer.Style>
-                                        <Style TargetType="ScrollViewer">
-                                            <Setter Property="VerticalScrollBarVisibility" Value="Auto"/>
-                                            <Style.Triggers>
-                                                <DataTrigger Binding="{Binding Items.Count, RelativeSource={RelativeSource TemplatedParent}}" Value="0">
-                                                    <Setter Property="VerticalScrollBarVisibility" Value="Disabled"/>
-                                                </DataTrigger>
-                                                <DataTrigger Binding="{Binding Items.Count, RelativeSource={RelativeSource TemplatedParent}}" Value="1">
-                                                    <Setter Property="VerticalScrollBarVisibility" Value="Disabled"/>
-                                                </DataTrigger>
-                                                <DataTrigger Binding="{Binding Items.Count, RelativeSource={RelativeSource TemplatedParent}}" Value="2">
-                                                    <Setter Property="VerticalScrollBarVisibility" Value="Disabled"/>
-                                                </DataTrigger>
-                                                <DataTrigger Binding="{Binding Items.Count, RelativeSource={RelativeSource TemplatedParent}}" Value="3">
-                                                    <Setter Property="VerticalScrollBarVisibility" Value="Disabled"/>
-                                                </DataTrigger>
-                                                <DataTrigger Binding="{Binding Items.Count, RelativeSource={RelativeSource TemplatedParent}}" Value="4">
-                                                    <Setter Property="VerticalScrollBarVisibility" Value="Disabled"/>
-                                                </DataTrigger>
-                                            </Style.Triggers>
-                                        </Style>
-                                    </ScrollViewer.Style>
-                                    <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Cycle"/>
-                                </ScrollViewer>
+        <Setter Property="Template"><Setter.Value>
+            <ControlTemplate TargetType="MenuItem">
+                <Grid>
+                    <Border x:Name="ItemBorder" Margin="0,1" Background="{TemplateBinding Background}" CornerRadius="7" Padding="{TemplateBinding Padding}">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="27"/><ColumnDefinition/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock x:Name="Glyph" Style="{StaticResource TrayGlyph}" Text="{TemplateBinding Icon}"/>
+                            <ContentPresenter Grid.Column="1" ContentSource="Header" Margin="0,0,8,0" TextElement.Foreground="{TemplateBinding Foreground}"
+                                              RecognizesAccessKey="True" VerticalAlignment="Center"/>
+                            <TextBlock Grid.Column="2" Text="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" FontSize="12"
+                                       Foreground="{DynamicResource TrayMenuResolvedMutedBrush}" VerticalAlignment="Center"/>
+                            <Path x:Name="Arrow" Grid.Column="3" Width="7" Height="11" Data="M 1,1 L 5.5,5.5 L 1,10" Margin="10,0,1,0"
+                                  Stroke="{DynamicResource TrayMenuResolvedMutedBrush}" StrokeThickness="1.3" StrokeLineJoin="Round"
+                                  VerticalAlignment="Center" Visibility="Collapsed"/>
+                            <Border x:Name="Switch" Grid.Column="3" Visibility="Collapsed" Width="32" Height="18" CornerRadius="9"
+                                    Background="Transparent" BorderThickness="1" BorderBrush="{DynamicResource TrayMenuResolvedMutedBrush}">
+                                <Ellipse x:Name="Thumb" Width="12" Height="12" HorizontalAlignment="Left" Margin="2,0" Fill="{DynamicResource TrayMenuResolvedMutedBrush}"/>
                             </Border>
-                        </Popup>
-                    </Grid>
-                    <ControlTemplate.Triggers>
-                        <Trigger Property="Role" Value="TopLevelHeader">
-                            <Setter TargetName="Arrow" Property="Visibility" Value="Visible"/>
-                        </Trigger>
-                        <Trigger Property="Role" Value="SubmenuHeader">
-                            <Setter TargetName="Arrow" Property="Visibility" Value="Visible"/>
-                        </Trigger>
-                        <Trigger Property="IsHighlighted" Value="True">
-                            <Setter TargetName="ItemBorder" Property="Background" Value="{DynamicResource TrayMenuResolvedHoverBrush}"/>
-                        </Trigger>
-                        <Trigger Property="IsEnabled" Value="False">
-                            <Setter Property="Foreground" Value="{DynamicResource TrayMenuResolvedDisabledBrush}"/>
-                            <Setter TargetName="ItemBorder" Property="Opacity" Value="0.65"/>
-                        </Trigger>
-                    </ControlTemplate.Triggers>
-                </ControlTemplate>
-            </Setter.Value>
-        </Setter>
-    </Style>
+                        </Grid>
+                    </Border>
 
+                    <Popup x:Name="PART_Popup" AllowsTransparency="True" Focusable="False"
+                        IsOpen="{Binding IsSubmenuOpen, RelativeSource={RelativeSource TemplatedParent}}" Placement="Right"
+                        PopupAnimation="Fade">
+                        <Border Background="{DynamicResource TrayMenuResolvedBackgroundBrush}"
+                            BorderBrush="{DynamicResource TrayMenuResolvedBorderBrush}" BorderThickness="1" CornerRadius="10" Padding="5">
+                            <ScrollViewer x:Name="SubmenuScrollViewer" MaxHeight="{TemplateBinding MaxHeight}" CanContentScroll="True"
+                                HorizontalScrollBarVisibility="Disabled">
+                                <ScrollViewer.Resources>
+                                    <Style TargetType="{x:Type ScrollBar}" BasedOn="{StaticResource TrayMenuScrollBarStyle}"/>
+                                </ScrollViewer.Resources>
+                                <ScrollViewer.Style>
+                                    <Style TargetType="ScrollViewer">
+                                        <Setter Property="VerticalScrollBarVisibility" Value="Auto"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding Items.Count, RelativeSource={RelativeSource TemplatedParent}}" Value="0">
+                                                <Setter Property="VerticalScrollBarVisibility" Value="Disabled"/>
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding Items.Count, RelativeSource={RelativeSource TemplatedParent}}" Value="1">
+                                                <Setter Property="VerticalScrollBarVisibility" Value="Disabled"/>
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding Items.Count, RelativeSource={RelativeSource TemplatedParent}}" Value="2">
+                                                <Setter Property="VerticalScrollBarVisibility" Value="Disabled"/>
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding Items.Count, RelativeSource={RelativeSource TemplatedParent}}" Value="3">
+                                                <Setter Property="VerticalScrollBarVisibility" Value="Disabled"/>
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding Items.Count, RelativeSource={RelativeSource TemplatedParent}}" Value="4">
+                                                <Setter Property="VerticalScrollBarVisibility" Value="Disabled"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </ScrollViewer.Style>
+                                <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Cycle"/>
+                            </ScrollViewer>
+                        </Border>
+                    </Popup>
+                </Grid>
+                <ControlTemplate.Triggers>
+                    <Trigger Property="HasItems" Value="True"><Setter TargetName="Arrow" Property="Visibility" Value="Visible"/></Trigger>
+                    <Trigger Property="IsCheckable" Value="True"><Setter TargetName="Switch" Property="Visibility" Value="Visible"/></Trigger>
+                    <Trigger Property="IsChecked" Value="True">
+                        <Setter TargetName="Switch" Property="Background" Value="{DynamicResource TrayMenuResolvedAccentBrush}"/>
+                        <Setter TargetName="Switch" Property="BorderThickness" Value="0"/>
+                        <Setter TargetName="Thumb" Property="HorizontalAlignment" Value="Right"/>
+                        <Setter TargetName="Thumb" Property="Margin" Value="3,0"/>
+                        <Setter TargetName="Thumb" Property="Fill" Value="{DynamicResource TrayMenuResolvedInkBrush}"/>
+                    </Trigger>
+                    <Trigger Property="IsHighlighted" Value="True">
+                        <Setter TargetName="ItemBorder" Property="Background" Value="{DynamicResource TrayMenuResolvedHoverBrush}"/>
+                        <Setter TargetName="Glyph" Property="Foreground" Value="{DynamicResource TrayMenuResolvedAccentBrush}"/>
+                    </Trigger>
+                    <Trigger Property="IsSubmenuOpen" Value="True">
+                        <Setter TargetName="ItemBorder" Property="Background" Value="{DynamicResource TrayMenuResolvedTintBrush}"/>
+                        <Setter TargetName="Glyph" Property="Foreground" Value="{DynamicResource TrayMenuResolvedAccentBrush}"/>
+                    </Trigger>
+                    <Trigger Property="IsEnabled" Value="False">
+                        <Setter TargetName="ItemBorder" Property="Opacity" Value=".55"/>
+                    </Trigger>
+                </ControlTemplate.Triggers>
+            </ControlTemplate>
+        </Setter.Value></Setter>
+    </Style>
+    <Style x:Key="TrayDeviceItem" TargetType="MenuItem" BasedOn="{StaticResource TrayMenuItemStyle}">
+        <Setter Property="MinHeight" Value="28"/>
+        <Setter Property="Height" Value="28"/>
+        <Setter Property="MinWidth" Value="224"/>
+        <Setter Property="MaxWidth" Value="390"/>
+        <Setter Property="StaysOpenOnClick" Value="True"/>
+        <Setter Property="IsCheckable" Value="True"/>
+        <Setter Property="IsChecked" Value="{Binding IsChecked, Mode=OneWay}"/>
+        <Setter Property="AutomationProperties.Name" Value="{Binding DisplayName}"/>
+        <Setter Property="Command" Value="{Binding DataContext.DeviceClickedCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"/>
+        <Setter Property="CommandParameter" Value="{Binding}"/>
+        <Setter Property="Template"><Setter.Value>
+            <ControlTemplate TargetType="MenuItem">
+                <Border x:Name="DeviceRow" Background="{TemplateBinding Background}" CornerRadius="6" Padding="8,0">
+                    <DockPanel>
+                        <Grid Width="19">
+                            <Path x:Name="Check" Stroke="{DynamicResource TrayMenuResolvedAccentBrush}" StrokeThickness="1.8"
+                                  StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                                  Data="M 1,5 L 5,9 L 12,1" Width="14" Height="10" HorizontalAlignment="Left" VerticalAlignment="Center" Visibility="Hidden"/>
+                        </Grid>
+                        <TextBlock Style="{StaticResource TrayGlyph}" Text="{Binding DeviceGlyph}" Margin="0,0,9,0"/>
+                        <TextBlock DockPanel.Dock="Right" Style="{StaticResource TrayCharge}"/>
+                        <TextBlock x:Name="DeviceName" Text="{Binding BaseDisplayName}" VerticalAlignment="Center"
+                                   Foreground="{TemplateBinding Foreground}" TextTrimming="CharacterEllipsis"/>
+                    </DockPanel>
+                </Border>
+                <ControlTemplate.Triggers>
+                    <Trigger Property="IsChecked" Value="True"><Setter TargetName="Check" Property="Visibility" Value="Visible"/></Trigger>
+                    <Trigger Property="IsHighlighted" Value="True">
+                        <Setter TargetName="DeviceRow" Property="Background" Value="{DynamicResource TrayMenuResolvedHoverBrush}"/>
+                    </Trigger>
+                    <DataTrigger Binding="{Binding IsOnline}" Value="False">
+                        <Setter TargetName="DeviceName" Property="Foreground" Value="{DynamicResource TrayMenuResolvedMutedBrush}"/>
+                    </DataTrigger>
+                </ControlTemplate.Triggers>
+            </ControlTemplate>
+        </Setter.Value></Setter>
+    </Style>
     <Style x:Key="TraySeparatorStyle" TargetType="Separator">
-        <Setter Property="Template">
-            <Setter.Value>
-                <ControlTemplate TargetType="Separator">
-                    <Border Height="1"
-                            Margin="6,3"
-                            Background="{DynamicResource TrayMenuResolvedSeparatorBrush}"/>
-                </ControlTemplate>
-            </Setter.Value>
-        </Setter>
+        <Setter Property="Template"><Setter.Value>
+            <ControlTemplate TargetType="Separator">
+                <Border Height="1" Margin="9,4" Background="{DynamicResource TrayMenuResolvedSeparatorBrush}"/>
+            </ControlTemplate>
+        </Setter.Value></Setter>
     </Style>
-
-    <ContextMenu x:Shared="True"
-                 x:Key="SysTrayMenu"
-                 Background="{DynamicResource TrayMenuResolvedBackgroundBrush}"
-                 BorderBrush="{DynamicResource TrayMenuResolvedBorderBrush}"
-                 Foreground="{DynamicResource TrayMenuResolvedForegroundBrush}"
-                 HasDropShadow="False"
-                 OverridesDefaultStyle="True"
-                 Padding="2"
-                 SnapsToDevicePixels="True">
+    <ContextMenu x:Shared="True" x:Key="SysTrayMenu" Closed="OnMenuClosed" Background="{DynamicResource TrayMenuResolvedBackgroundBrush}"
+                 BorderBrush="{DynamicResource TrayMenuResolvedBorderBrush}" Foreground="{DynamicResource TrayMenuResolvedForegroundBrush}"
+                 FontFamily="{DynamicResource UIFontFamily}" FontSize="{DynamicResource UIMenuFontSize}"
+                 MinWidth="252" Padding="5" HasDropShadow="False" OverridesDefaultStyle="True"
+                 UseLayoutRounding="True" SnapsToDevicePixels="True" TextOptions.TextFormattingMode="Display">
         <ContextMenu.Template>
             <ControlTemplate TargetType="ContextMenu">
-                <Border Background="{TemplateBinding Background}"
-                        BorderBrush="{TemplateBinding BorderBrush}"
-                        BorderThickness="1"
-                        CornerRadius="7"
-                        Padding="{TemplateBinding Padding}"
-                        SnapsToDevicePixels="True">
-                    <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Cycle"
-                                    SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}"/>
+                <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1"
+                        CornerRadius="11" Padding="{TemplateBinding Padding}">
+                    <StackPanel>
+                        <Grid Margin="9,7" Height="38">
+                            <StackPanel x:Name="Brand" Orientation="Horizontal" Visibility="Collapsed">
+                                <Border Width="30" Height="30" Background="{DynamicResource TrayMenuResolvedAccentBrush}" CornerRadius="9" Margin="0,0,10,0">
+                                    <Path Data="M 9,0 L 2,11 L 8,11 L 5,20 L 17,7 L 11,7 L 14,0 Z" Fill="{DynamicResource TrayMenuResolvedInkBrush}"
+                                          HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Border>
+                                <TextBlock Text="PowerTray" VerticalAlignment="Center" FontFamily="Segoe UI" FontSize="16" FontWeight="SemiBold"/>
+                            </StackPanel>
+                            <ContentPresenter x:Name="Device" Content="{Binding MenuDevice}" ContentTemplate="{StaticResource TrayDeviceHeader}"/>
+                        </Grid>
+                        <Border Height="1" Margin="9,3,9,4" Background="{DynamicResource TrayMenuResolvedSeparatorBrush}"/>
+                        <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Cycle" SnapsToDevicePixels="True"/>
+                    </StackPanel>
                 </Border>
+                <ControlTemplate.Triggers>
+                    <DataTrigger Binding="{Binding MenuDevice}" Value="{x:Null}">
+                        <Setter TargetName="Brand" Property="Visibility" Value="Visible"/>
+                        <Setter TargetName="Device" Property="Visibility" Value="Collapsed"/>
+                    </DataTrigger>
+                </ControlTemplate.Triggers>
             </ControlTemplate>
         </ContextMenu.Template>
         <ContextMenu.Resources>
             <Style TargetType="MenuItem" BasedOn="{StaticResource TrayMenuItemStyle}"/>
-            <Style TargetType="Separator" BasedOn="{StaticResource TraySeparatorStyle}"/>
-            <Style TargetType="TextBlock">
-                <Setter Property="FontFamily" Value="{DynamicResource UIFontFamily}"/>
-                <Setter Property="FontSize" Value="{DynamicResource UIMenuFontSize}"/>
-            </Style>
         </ContextMenu.Resources>
-
-        <!-- Four device rows at 28 DIP each; the fifth device enables the scrollable overflow. -->
-        <MenuItem Header="{Binding Loc[MenuDevices]}"
-                  ItemsSource="{Binding LogiDevices}"
-                  MaxHeight="112">
-            <MenuItem.ItemContainerStyle>
+        <!-- The viewport holds four 28-DIP device rows. -->
+        <MenuItem Icon="&#xE772;" SubmenuOpened="OnDevicesOpened" ItemsSource="{Binding LogiDevices}" MaxHeight="112" ItemContainerStyle="{StaticResource TrayDeviceItem}">
+            <MenuItem.Style>
                 <Style TargetType="MenuItem" BasedOn="{StaticResource TrayMenuItemStyle}">
-                    <Setter Property="MinWidth" Value="216"/>
-                    <Setter Property="MaxWidth" Value="320"/>
-                    <Setter Property="StaysOpenOnClick" Value="True"/>
-                    <Setter Property="Command">
-                        <Setter.Value>
-                            <Binding Path="DataContext.DeviceClickedCommand" RelativeSource="{RelativeSource AncestorType=ContextMenu}"/>
-                        </Setter.Value>
-                    </Setter>
-                    <Setter Property="CommandParameter" Value="{Binding}"/>
+                    <Setter Property="Header" Value="{Binding Loc[MenuDevices]}"/>
+                    <Setter Property="Tag" Value="{Binding LogiDevices.Count}"/>
+                    <Style.Triggers>
+                        <Trigger Property="HasItems" Value="False">
+                            <Setter Property="Header" Value="{Binding Loc[MenuNoDevices]}"/>
+                            <Setter Property="Tag" Value="{x:Null}"/>
+                            <Setter Property="IsEnabled" Value="False"/>
+                        </Trigger>
+                    </Style.Triggers>
                 </Style>
-            </MenuItem.ItemContainerStyle>
-            <MenuItem.ItemTemplate>
-                <DataTemplate>
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="13"/>
-                            <ColumnDefinition Width="*"/>
-                        </Grid.ColumnDefinitions>
-                        <TextBlock Text="&#x2713;"
-                                   FontWeight="Bold"
-                                   Foreground="{DynamicResource TrayMenuResolvedAccentBrush}"
-                                   HorizontalAlignment="Left"
-                                   Visibility="{Binding IsChecked, Converter={StaticResource BoolToVisibilityConverter}}"/>
-                        <TextBlock Grid.Column="1"
-                                   Text="{Binding DisplayName}"
-                                   Foreground="{DynamicResource TrayMenuResolvedForegroundBrush}"
-                                   TextTrimming="CharacterEllipsis"/>
-                    </Grid>
-                </DataTemplate>
-            </MenuItem.ItemTemplate>
+            </MenuItem.Style>
         </MenuItem>
-
-        <MenuItem Header="{Binding Loc[MenuRediscover]}" Command="{Binding RediscoverDevicesCommand}" IsEnabled="{Binding RediscoverDevicesEnabled}"/>
-        <Separator/>
-        <MenuItem Command="{Binding ToggleNumericDisplayCommand}" StaysOpenOnClick="True">
-            <MenuItem.Header>
-                <Grid>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="13"/>
-                        <ColumnDefinition Width="*"/>
-                    </Grid.ColumnDefinitions>
-                    <TextBlock Text="&#x2713;" FontWeight="Bold" Foreground="{DynamicResource TrayMenuResolvedAccentBrush}" Visibility="{Binding MenuNumericDisplay, Converter={StaticResource BoolToVisibilityConverter}}"/>
-                    <TextBlock Grid.Column="1" Text="{Binding MenuNumericDisplayLabel}" Foreground="{DynamicResource TrayMenuResolvedForegroundBrush}"/>
-                </Grid>
-            </MenuItem.Header>
+        <MenuItem Icon="&#xE895;" Command="{Binding RediscoverDevicesCommand}" IsEnabled="{Binding RediscoverDevicesEnabled}">
+            <MenuItem.Style>
+                <Style TargetType="MenuItem" BasedOn="{StaticResource TrayMenuItemStyle}">
+                    <Setter Property="Header" Value="{Binding Loc[MenuRediscover]}"/>
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding RediscoverDevicesEnabled}" Value="False">
+                            <Setter Property="Header" Value="{Binding Loc[MenuScanning]}"/>
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </MenuItem.Style>
         </MenuItem>
-        <MenuItem Command="{Binding ToggleAutoStartCommand}" StaysOpenOnClick="True">
-            <MenuItem.Header>
-                <Grid>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="13"/>
-                        <ColumnDefinition Width="*"/>
-                    </Grid.ColumnDefinitions>
-                    <TextBlock Text="&#x2713;" FontWeight="Bold" Foreground="{DynamicResource TrayMenuResolvedAccentBrush}" Visibility="{Binding AutoStart, Converter={StaticResource BoolToVisibilityConverter}}"/>
-                    <TextBlock Grid.Column="1" Text="{Binding Loc[MenuAutoStart]}" Foreground="{DynamicResource TrayMenuResolvedForegroundBrush}"/>
-                </Grid>
-            </MenuItem.Header>
-        </MenuItem>
-        <Separator/>
-        <MenuItem Header="{Binding Loc[MenuSettings]}" Command="{Binding OpenSettingsCommand}"/>
-        <MenuItem Header="{Binding Loc[MenuCheckUpdates]}" Command="{Binding CheckForUpdatesCommand}"/>
-        <Separator/>
-        <MenuItem Header="{Binding AssemblyVersion}" IsEnabled="False"/>
-        <Separator/>
-        <MenuItem Header="{Binding Loc[MenuExit]}" Command="{Binding ExitApplicationCommand}"/>
+        <Separator Style="{StaticResource TraySeparatorStyle}"/>
+        <MenuItem Icon="&#xEBA8;" Header="{Binding MenuNumericDisplayLabel}" Command="{Binding ToggleNumericDisplayCommand}"
+                  IsCheckable="True" IsChecked="{Binding MenuNumericDisplay, Mode=OneWay}" StaysOpenOnClick="True"/>
+        <MenuItem Icon="&#xE7F4;" Header="{Binding Loc[MenuAutoStart]}" Command="{Binding ToggleAutoStartCommand}"
+                  IsCheckable="True" IsChecked="{Binding AutoStart, Mode=OneWay}" StaysOpenOnClick="True"/>
+        <Separator Style="{StaticResource TraySeparatorStyle}"/>
+        <MenuItem Icon="&#xE713;" Header="{Binding Loc[MenuSettings]}" Command="{Binding OpenSettingsCommand}"/>
+        <MenuItem Icon="&#xE72C;" Header="{Binding Loc[MenuCheckUpdates]}" Command="{Binding CheckForUpdatesCommand}" Tag="{Binding AssemblyVersion}"/>
+        <Separator Style="{StaticResource TraySeparatorStyle}"/>
+        <MenuItem Icon="&#xE7E8;" Header="{Binding Loc[MenuExit]}" Command="{Binding ExitApplicationCommand}"/>
     </ContextMenu>
-
-    <tb:TaskbarIcon x:Key="NotifyIcon"
-                    ContextMenu="{StaticResource SysTrayMenu}">
-    </tb:TaskbarIcon>
+    <tb:TaskbarIcon x:Key="NotifyIcon" ContextMenu="{StaticResource SysTrayMenu}"/>
 </ResourceDictionary>

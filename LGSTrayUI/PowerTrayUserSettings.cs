@@ -1,11 +1,5 @@
-using System;
-using System.Collections.Generic;
-using LGSTrayPrimitives;
-
 namespace LGSTrayUI;
-
-public sealed class PowerTrayUserSettings
-{
+public sealed class PowerTrayUserSettings {
     public int SchemaVersion { get; set; } = 2;
     public string Language { get; set; } = "en-US";
     public string ThemeMode { get; set; } = "system";
@@ -19,8 +13,7 @@ public sealed class PowerTrayUserSettings
     public Dictionary<string, DeviceAlertSettings> Devices { get; set; } = [];
 }
 
-public sealed class AlertDefaults
-{
+public sealed class AlertDefaults {
     public int ThresholdPercent { get; set; } = 15;
     public bool WindowsNotification { get; set; } = true;
     public bool TrayBlink { get; set; } = true;
@@ -30,8 +23,7 @@ public sealed class AlertDefaults
     public bool SuppressNotificationsWhenFullscreen { get; set; } = true;
 }
 
-public sealed class DeviceAlertSettings
-{
+public sealed class DeviceAlertSettings {
     public string Alias { get; set; } = string.Empty;
     public string LastDeviceName { get; set; } = string.Empty;
     public DeviceType? LastDeviceType { get; set; }

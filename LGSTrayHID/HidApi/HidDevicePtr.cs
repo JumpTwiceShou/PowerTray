@@ -1,34 +1,17 @@
 #define PRINT
-using System.Threading.Channels;
 using static LGSTrayHID.HidApi.HidApi;
-
 namespace LGSTrayHID.HidApi;
-
 public readonly struct HidDevicePtr : IDisposable, IEquatable<HidDevicePtr>
 {
     private readonly SafeHidDeviceHandle? _handle;
-
-    private HidDevicePtr(SafeHidDeviceHandle handle)
-    {
-        _handle = handle;
-    }
-
+    private HidDevicePtr(SafeHidDeviceHandle handle) => _handle = handle;
     internal SafeHidDeviceHandle? SafeHandle => _handle;
-    public bool IsInvalid => _handle == null || _handle.IsInvalid || _handle.IsClosed;
-
-    public static implicit operator nint(HidDevicePtr ptr) =>
-        ptr._handle == null || ptr._handle.IsClosed ? IntPtr.Zero : ptr._handle.DangerousGetHandle();
-
+    public bool IsInvalid => _handle == null || _handle.IsClosing || _handle.IsInvalid || _handle.IsClosed;
+    public static implicit operator nint(HidDevicePtr ptr) => ptr.IsInvalid ? IntPtr.Zero : ptr._handle!.DangerousGetHandle();
     public static implicit operator HidDevicePtr(nint ptr) =>
         ptr == IntPtr.Zero ? default : new HidDevicePtr(new SafeHidDeviceHandle(ptr));
-
-    public Task<int> WriteAsync(byte[] buffer)
-    {
-        if (_handle == null || _handle.IsInvalid || _handle.IsClosed)
-        {
-            return Task.FromResult(-1);
-        }
-
+    public Task<int> WriteAsync(byte[] buffer) {
+        if (_handle == null || IsInvalid) return Task.FromResult(-1);
         bool addedRef = false;
         try
         {
@@ -39,26 +22,18 @@ public readonly struct HidDevicePtr : IDisposable, IEquatable<HidDevicePtr>
 #endif
             return Task.FromResult(HidWrite(raw, buffer, (nuint)buffer.Length));
         }
-        catch (ObjectDisposedException)
-        {
-            return Task.FromResult(-1);
-        }
+        catch (ObjectDisposedException) { return Task.FromResult(-1); }
         finally
         {
-            if (addedRef)
-            {
-                _handle.DangerousRelease();
-            }
+            if (addedRef) _handle.DangerousRelease();
         }
     }
 
-    public int Read(byte[] buffer, int count, int timeout)
-    {
-        if (_handle == null || _handle.IsInvalid || _handle.IsClosed)
-        {
-            return -1;
-        }
-
+    public int Read(byte[] buffer, int count, int timeout) {
+        ArgumentNullException.ThrowIfNull(buffer);
+        ArgumentOutOfRangeException.ThrowIfNegative(count);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(count, buffer.Length);
+        if (_handle == null || IsInvalid) return -1;
         bool addedRef = false;
         try
         {
@@ -66,28 +41,17 @@ public readonly struct HidDevicePtr : IDisposable, IEquatable<HidDevicePtr>
             nint raw = _handle.DangerousGetHandle();
             int ret = HidReadTimeOut(raw, buffer, (nuint)count, timeout);
 #if DEBUG && PRINT
-            PrintBuffer($"0x{raw:X} - R", buffer, ret < 1);
+            if (ret > 0) PrintBuffer($"0x{raw:X} - R", buffer[..Math.Min(ret, count)]);
 #endif
             return ret;
         }
-        catch (ObjectDisposedException)
-        {
-            return -1;
-        }
+        catch (ObjectDisposedException) { return -1; }
         finally
         {
-            if (addedRef)
-            {
-                _handle.DangerousRelease();
-            }
+            if (addedRef) _handle.DangerousRelease();
         }
     }
-
-    public void Dispose()
-    {
-        _handle?.Dispose();
-    }
-
+    public void Dispose() => _handle?.RequestClose();
     public bool Equals(HidDevicePtr other) => (nint)this == (nint)other;
     public override bool Equals(object? obj) => obj is HidDevicePtr other && Equals(other);
     public override int GetHashCode() => ((nint)this).GetHashCode();
@@ -97,30 +61,16 @@ public readonly struct HidDevicePtr : IDisposable, IEquatable<HidDevicePtr>
 #if DEBUG && PRINT
     private static int count;
     private static readonly Channel<string> DebugChannel = Channel.CreateUnbounded<string>();
-
-    static HidDevicePtr()
-    {
-        Thread thread = new(async () =>
-        {
-            await foreach (string value in DebugChannel.Reader.ReadAllAsync())
-            {
-                Console.WriteLine(value);
-            }
-        })
-        {
-            IsBackground = true,
-            Name = "PowerTray HID debug output",
+    static HidDevicePtr() {
+        Thread thread = new(async () => {
+            await foreach (string value in DebugChannel.Reader.ReadAllAsync()) Console.WriteLine(value);
+        }) {
+            IsBackground = true, Name = "PowerTray HID debug output",
         };
         thread.Start();
     }
 
-    private static void PrintBuffer(string prefix, byte[] buffer, bool ignore = false)
-    {
-        if (ignore)
-        {
-            return;
-        }
-
+    private static void PrintBuffer(string prefix, byte[] buffer) {
         string arr = string.Join(" ", Array.ConvertAll(buffer, x => x.ToString("X02")));
         DebugChannel.Writer.TryWrite($"{Interlocked.Increment(ref count):d04} - {prefix}: {arr}");
     }

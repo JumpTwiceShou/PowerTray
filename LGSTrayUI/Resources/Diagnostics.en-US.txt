@@ -1,0 +1,18 @@
+PowerTray diagnostics package
+
+Please share diagnostics.json when reporting an unsupported Logitech device.
+The package intentionally hashes HID paths, device identifiers, serial numbers,
+and raw HID++ identity responses. Custom aliases are not exported in plain text.
+Product names, product ids, usage pages, interface numbers, HID++ feature maps,
+and battery probe results are kept because they are needed to add device support.
+
+Important fields:
+- hidEnumeration: all Logitech HID endpoints visible to Windows.
+- unsupportedHidDevices: Logitech HID endpoints that were not recognized or could not be opened. Other vendors are excluded.
+- nativeDiscovery: what PowerTrayHID tried during discovery.
+- nativeDiscovery[].failureReasons: why a device/session was skipped.
+- nativeDiscovery[].devices[].identity: unit id, model id, serial, and raw
+  0x0003 identity response hashes plus the final identifier source.
+- nativeDiscovery[].devices[].featureMap: HID++ features exposed by a recognized device.
+- nativeDiscovery[].centurion: Centurion report id, device address, bridge, and battery data.
+- recognizedDevices: devices currently shown by the UI.

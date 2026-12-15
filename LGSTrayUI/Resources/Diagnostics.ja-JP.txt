@@ -1,0 +1,16 @@
+PowerTray 診断パッケージ
+
+未対応の Logitech デバイスを報告するときは diagnostics.json を添付してください。
+このパッケージでは HID パス、デバイス識別子、シリアル番号、元の HID++ identity 応答をハッシュ化し、
+カスタム表示名の平文は出力しません。製品名、製品 ID、usage page、インターフェイス番号、HID++ feature map、バッテリー検出結果は、
+デバイス対応の判断に必要なため保持します。
+
+主なフィールド:
+- hidEnumeration: Windows から見えている Logitech HID エンドポイント。
+- unsupportedHidDevices: 認識できなかった、または開けなかった Logitech HID エンドポイント。他社製デバイスは含みません。
+- nativeDiscovery: PowerTrayHID が検出時に試した経路。
+- nativeDiscovery[].failureReasons: デバイスまたは session がスキップされた理由。
+- nativeDiscovery[].devices[].identity: 0x0003 identity の unit id、model id、serial、元応答のハッシュと最終 identifier の由来。
+- nativeDiscovery[].devices[].featureMap: 認識済みデバイスが公開している HID++ features。
+- nativeDiscovery[].centurion: Centurion report id、device address、bridge、バッテリー情報。
+- recognizedDevices: 現在 UI に表示されているデバイス。

@@ -1,50 +1,33 @@
-using System;
-using System.Runtime.InteropServices;
-using System.Windows;
-using System.Windows.Interop;
-
 namespace LGSTrayUI;
-
-internal static class SettingsWindowPlacement
-{
-    internal static void Apply(Window window, Size? preferredSize = null, Size? preferredMinimum = null)
-    {
+internal static class SettingsWindowPlacement {
+    internal static void Apply(Window window, Size? preferredSize = null, Size? preferredMinimum = null) {
         if (window.WindowState != WindowState.Normal) return;
         IntPtr handle = new WindowInteropHelper(window).Handle;
         if (handle == IntPtr.Zero || !GetWindowRect(handle, out NativeRect current)) return;
-        MonitorInfo monitor = new() { Size = Marshal.SizeOf<MonitorInfo>() };
-        if (!GetMonitorInfo(MonitorFromWindow(handle, 2), ref monitor)) return;
-
+        if (GetWorkArea(MonitorFromWindow(handle, 2)) is not { } workArea) return;
         double scale = Math.Max(96, GetDpiForWindow(handle)) / 96.0;
-        Rect workArea = monitor.Work.ToRect();
-        if (workArea.Width <= 0 || workArea.Height <= 0) return;
         window.MinWidth = Math.Min(preferredMinimum?.Width ?? window.MinWidth, workArea.Width / scale);
         window.MinHeight = Math.Min(preferredMinimum?.Height ?? window.MinHeight, workArea.Height / scale);
-
-        Size desired = preferredSize is { } size
-            ? new Size(size.Width * scale, size.Height * scale)
-            : current.ToRect().Size;
+        Size desired = preferredSize is { } size ? new Size(size.Width * scale, size.Height * scale) : current.ToRect().Size;
         Rect fitted = WindowBoundsPolicy.Fit(current.ToRect(), desired, workArea);
         _ = SetWindowPos(handle, IntPtr.Zero, (int)Math.Round(fitted.Left),
-            (int)Math.Round(fitted.Top), (int)Math.Floor(fitted.Width),
-            (int)Math.Floor(fitted.Height), 0x0004 | 0x0010);
+            (int)Math.Round(fitted.Top), (int)Math.Floor(fitted.Width), (int)Math.Floor(fitted.Height), 0x0004 | 0x0010);
     }
 
-    [StructLayout(LayoutKind.Sequential)]
-    private struct NativeRect
-    {
+    internal static Rect? GetWorkArea(IntPtr monitor) {
+        MonitorInfo info = new() { Size = Marshal.SizeOf<MonitorInfo>() };
+        if (monitor == IntPtr.Zero || !GetMonitorInfo(monitor, ref info)) return null;
+        return info.Work.ToRect() is { Width: > 0, Height: > 0 } area ? area : null;
+    }
+    [StructLayout(LayoutKind.Sequential)] private struct NativeRect {
         public int Left, Top, Right, Bottom;
         public readonly Rect ToRect() => new(Left, Top, Math.Max(0, Right - Left), Math.Max(0, Bottom - Top));
     }
-
-    [StructLayout(LayoutKind.Sequential)]
-    private struct MonitorInfo
-    {
+    [StructLayout(LayoutKind.Sequential)] private struct MonitorInfo {
         public int Size;
         public NativeRect Monitor, Work;
         public uint Flags;
     }
-
     [DllImport("user32.dll")] private static extern IntPtr MonitorFromWindow(IntPtr window, uint flags);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
     [return: MarshalAs(UnmanagedType.Bool)] private static extern bool GetMonitorInfo(IntPtr monitor, ref MonitorInfo info);

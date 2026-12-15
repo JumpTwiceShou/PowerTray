@@ -1,277 +1,84 @@
-using Hardcodet.Wpf.TaskbarNotification;
-using System;
-using System.Diagnostics;
-using System.Runtime.InteropServices;
-using System.Windows;
-using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
-using System.Windows.Interop;
-
 namespace LGSTrayUI;
-
-internal static class TrayContextMenuPlacement
-{
-    public static void Attach(TaskbarIcon taskbarIcon)
-    {
-        taskbarIcon.PreviewTrayContextMenuOpen += OnPreviewTrayContextMenuOpen;
-    }
-
-    public static void Detach(TaskbarIcon taskbarIcon)
-    {
-        taskbarIcon.PreviewTrayContextMenuOpen -= OnPreviewTrayContextMenuOpen;
-    }
-
-    private static void OnPreviewTrayContextMenuOpen(object sender, RoutedEventArgs e)
-    {
-        if (sender is not TaskbarIcon taskbarIcon || taskbarIcon.ContextMenu is not { } menu)
-        {
-            return;
-        }
-
+internal static class TrayContextMenuPlacement {
+    public static void Attach(TaskbarIcon taskbarIcon) => taskbarIcon.PreviewTrayContextMenuOpen += OnPreviewTrayContextMenuOpen;
+    public static void Detach(TaskbarIcon taskbarIcon) => taskbarIcon.PreviewTrayContextMenuOpen -= OnPreviewTrayContextMenuOpen;
+    private static void OnPreviewTrayContextMenuOpen(object sender, RoutedEventArgs e) {
+        if (sender is not TaskbarIcon taskbarIcon || taskbarIcon.ContextMenu is not { } menu) return;
         e.Handled = true;
-        SetMenuDeviceContext(taskbarIcon, menu);
-
-        if (!taskbarIcon.Dispatcher.CheckAccess())
-        {
-            _ = taskbarIcon.Dispatcher.BeginInvoke(() => OpenAtCursor(menu));
-            return;
+        void Open() {
+            TrayToolTipLifecycle.DismissActive();
+            if (menu.IsOpen) menu.IsOpen = false;
+            if (menu.DataContext is NotifyIconViewModel vm) vm.SetMenuDeviceContext(taskbarIcon.DataContext as LogiDeviceViewModel);
+            RefreshThemeResources(menu, CheckTheme.LightTheme);
+            var (cursor, area) = GetCursorPlacementMetrics();
+            Point location = CalculateMenuLocation(cursor, area, MeasureMenu(menu));
+            menu.PlacementTarget = null;
+            menu.Placement = PlacementMode.Absolute;
+            menu.HorizontalOffset = location.X;
+            menu.VerticalOffset = location.Y;
+            menu.IsOpen = true;
+            PromoteMenu(menu);
         }
-
-        OpenAtCursor(menu);
+        if (taskbarIcon.Dispatcher.CheckAccess()) Open();
+        else taskbarIcon.Dispatcher.BeginInvoke(Open);
     }
 
-    private static void SetMenuDeviceContext(TaskbarIcon taskbarIcon, ContextMenu menu)
-    {
-        if (menu.DataContext is NotifyIconViewModel viewModel)
-        {
-            viewModel.SetMenuDeviceContext(taskbarIcon.DataContext as LogiDeviceViewModel);
-        }
-    }
-
-    private static void OpenAtCursor(ContextMenu menu)
-    {
-        if (menu.IsOpen)
-        {
-            menu.IsOpen = false;
-        }
-
-        ApplyCurrentTheme(menu);
-        CursorPlacementMetrics metrics = GetCursorPlacementMetrics();
-        Size menuSize = MeasureMenu(menu);
-        Point location = CalculateMenuLocation(metrics.Cursor, metrics.WorkArea, menuSize);
-
-        menu.PlacementTarget = null;
-        menu.Placement = PlacementMode.Absolute;
-        menu.HorizontalOffset = location.X;
-        menu.VerticalOffset = location.Y;
-        menu.IsOpen = true;
-
-        SetForegroundWindow(menu);
-    }
-
-    private static void ApplyCurrentTheme(ContextMenu menu)
-    {
-        ThemeService.ApplyCurrentResources();
-        RefreshThemeResources(menu, CheckTheme.LightTheme);
-    }
-
-    internal static void RefreshThemeResources(ContextMenu menu, bool light)
-    {
-        // A ContextMenu and its submenus are hosted in popup windows. Keep a
-        // current palette on the live menu itself so their DynamicResource lookups
-        // do not retain the palette that was resolved when the popup was created.
-        // ApplyTrayMenuPalette always replaces resource entries; it never mutates
-        // a brush which WPF may have frozen.
+    // The shared popup is detached while closed and can miss application resource changes.
+    internal static void RefreshThemeResources(ContextMenu menu, bool light) {
         ThemeService.ApplyTrayMenuPalette(menu.Resources, light);
+        if (Application.Current?.TryFindResource("UITrayWidth") is double width) menu.Width = width;
     }
-
-    private static Size MeasureMenu(ContextMenu menu)
-    {
+    private static Size MeasureMenu(ContextMenu menu) {
         menu.ApplyTemplate();
         menu.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-
-        double width = Math.Max(menu.DesiredSize.Width, menu.ActualWidth);
-        double height = Math.Max(menu.DesiredSize.Height, menu.ActualHeight);
-
-        if (width <= 0)
-        {
-            width = 220;
-        }
-
-        if (height <= 0)
-        {
-            height = 280;
-        }
-
-        return new Size(width, height);
+        return new Size(double.IsNaN(menu.Width) ? menu.DesiredSize.Width : menu.Width, menu.DesiredSize.Height);
     }
 
-    private static Point CalculateMenuLocation(Point cursor, Rect workArea, Size menuSize)
-    {
+    private static Point CalculateMenuLocation(Point cursor, Rect workArea, Size menuSize) {
         const double gap = 2;
-
-        double anchorX = Clamp(cursor.X, workArea.Left, workArea.Right);
-        double anchorY = Clamp(cursor.Y, workArea.Top, workArea.Bottom);
-
+        double anchorX = Math.Clamp(cursor.X, workArea.Left, workArea.Right);
+        double anchorY = Math.Clamp(cursor.Y, workArea.Top, workArea.Bottom);
         double maxLeft = Math.Max(workArea.Left, workArea.Right - menuSize.Width);
         double left = anchorX + gap;
-        if (left + menuSize.Width > workArea.Right)
-        {
-            left = anchorX - menuSize.Width - gap;
-        }
-        left = Clamp(left, workArea.Left, maxLeft);
-
+        if (left + menuSize.Width > workArea.Right) left = anchorX - menuSize.Width - gap;
+        left = Math.Clamp(left, workArea.Left, maxLeft);
         double maxTop = Math.Max(workArea.Top, workArea.Bottom - menuSize.Height);
         double top = anchorY - menuSize.Height - gap;
-        if (top < workArea.Top && anchorY + menuSize.Height + gap <= workArea.Bottom)
-        {
-            top = anchorY + gap;
-        }
-        top = Clamp(top, workArea.Top, maxTop);
-
+        if (top < workArea.Top && anchorY + menuSize.Height + gap <= workArea.Bottom) top = anchorY + gap;
+        top = Math.Clamp(top, workArea.Top, maxTop);
         return new Point(left, top);
     }
 
-    private static double Clamp(double value, double minimum, double maximum)
-    {
-        if (value < minimum)
-        {
-            return minimum;
-        }
-
-        if (value > maximum)
-        {
-            return maximum;
-        }
-
-        return value;
-    }
-
-    private static CursorPlacementMetrics GetCursorPlacementMetrics()
-    {
-        if (!NativeMethods.GetCursorPos(out NativeMethods.POINT cursor))
-        {
-            return new CursorPlacementMetrics(new Point(0, 0), SystemParameters.WorkArea);
-        }
-
-        double dpiX = 96;
-        double dpiY = 96;
-        NativeMethods.RECT workArea = default;
-        bool hasWorkArea = false;
-
-        try
-        {
-            IntPtr monitor = NativeMethods.MonitorFromPoint(cursor, NativeMethods.MONITOR_DEFAULTTONEAREST);
-            if (monitor != IntPtr.Zero)
-            {
-                if (NativeMethods.GetDpiForMonitor(monitor, NativeMethods.MDT_EFFECTIVE_DPI, out uint x, out uint y) == 0 &&
-                    x > 0 &&
-                    y > 0)
-                {
-                    dpiX = x;
-                    dpiY = y;
-                }
-
-                NativeMethods.MONITORINFO monitorInfo = new()
-                {
-                    cbSize = Marshal.SizeOf<NativeMethods.MONITORINFO>(),
-                };
-                if (NativeMethods.GetMonitorInfo(monitor, ref monitorInfo))
-                {
-                    workArea = monitorInfo.rcWork;
-                    hasWorkArea = true;
-                }
+    private static (Point Cursor, Rect Area) GetCursorPlacementMetrics() {
+        if (!GetCursorPos(out var cursor)) return (new(), SystemParameters.WorkArea);
+        Point position = new(cursor.X, cursor.Y);
+        try {
+            var monitor = MonitorFromPoint(cursor, 2); // MONITOR_DEFAULTTONEAREST
+            if (monitor == IntPtr.Zero) return (position, SystemParameters.WorkArea);
+            var work = SettingsWindowPlacement.GetWorkArea(monitor);
+            if (GetDpiForMonitor(monitor, 0, out uint x, out uint y) == 0 && x > 0 && y > 0) {
+                double sx = 96d / x, sy = 96d / y;
+                position = new(position.X * sx, position.Y * sy);
+                if (work is { } r) work = new Rect(r.X * sx, r.Y * sy, r.Width * sx, r.Height * sy);
             }
-        }
-        catch
-        {
-            dpiX = 96;
-            dpiY = 96;
-            hasWorkArea = false;
-        }
-
-        double scaleX = 96.0 / dpiX;
-        double scaleY = 96.0 / dpiY;
-        Point cursorInDips = new(cursor.X * scaleX, cursor.Y * scaleY);
-        Rect workAreaInDips = hasWorkArea
-            ? new Rect(
-                workArea.Left * scaleX,
-                workArea.Top * scaleY,
-                (workArea.Right - workArea.Left) * scaleX,
-                (workArea.Bottom - workArea.Top) * scaleY)
-            : SystemParameters.WorkArea;
-
-        return new CursorPlacementMetrics(cursorInDips, workAreaInDips);
+            return (position, work ?? SystemParameters.WorkArea);
+        } catch { return (position, SystemParameters.WorkArea); }
     }
 
-    private static void SetForegroundWindow(ContextMenu menu)
-    {
-        try
-        {
-            if (PresentationSource.FromVisual(menu) is HwndSource { Handle: { } handle } &&
-                handle != IntPtr.Zero)
-            {
-                _ = NativeMethods.SetForegroundWindow(handle);
-                return;
+    private static void PromoteMenu(ContextMenu menu) {
+        try {
+            var handle = (PresentationSource.FromVisual(menu) as HwndSource)?.Handle ?? IntPtr.Zero;
+            if (handle == IntPtr.Zero) {
+                using var process = Process.GetCurrentProcess();
+                handle = process.MainWindowHandle;
             }
-
-            IntPtr mainHandle = Process.GetCurrentProcess().MainWindowHandle;
-            if (mainHandle != IntPtr.Zero)
-            {
-                _ = NativeMethods.SetForegroundWindow(mainHandle);
-            }
-        }
-        catch
-        {
-            // ContextMenu still works without foreground promotion; this only improves click-away closing.
-        }
+            if (handle != IntPtr.Zero) SetForegroundWindow(handle);
+        } catch { /* Foreground promotion only assists click-away dismissal. */ }
     }
 
-    private static class NativeMethods
-    {
-        internal const uint MONITOR_DEFAULTTONEAREST = 0x00000002;
-        internal const int MDT_EFFECTIVE_DPI = 0;
-
-        [DllImport("user32.dll")]
-        internal static extern bool SetForegroundWindow(IntPtr hWnd);
-
-        [DllImport("user32.dll")]
-        internal static extern bool GetCursorPos(out POINT lpPoint);
-
-        [DllImport("user32.dll")]
-        internal static extern IntPtr MonitorFromPoint(POINT pt, uint dwFlags);
-
-        [DllImport("user32.dll", CharSet = CharSet.Auto)]
-        internal static extern bool GetMonitorInfo(IntPtr hMonitor, ref MONITORINFO lpmi);
-
-        [DllImport("shcore.dll")]
-        internal static extern int GetDpiForMonitor(IntPtr hmonitor, int dpiType, out uint dpiX, out uint dpiY);
-
-        [StructLayout(LayoutKind.Sequential)]
-        internal struct POINT
-        {
-            public int X;
-            public int Y;
-        }
-
-        [StructLayout(LayoutKind.Sequential)]
-        internal struct RECT
-        {
-            public int Left;
-            public int Top;
-            public int Right;
-            public int Bottom;
-        }
-
-        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Auto)]
-        internal struct MONITORINFO
-        {
-            public int cbSize;
-            public RECT rcMonitor;
-            public RECT rcWork;
-            public uint dwFlags;
-        }
-    }
-
-    private readonly record struct CursorPlacementMetrics(Point Cursor, Rect WorkArea);
+    [DllImport("user32.dll")] private static extern bool SetForegroundWindow(IntPtr handle);
+    [DllImport("user32.dll")] private static extern bool GetCursorPos(out System.Drawing.Point point);
+    [DllImport("user32.dll")] private static extern IntPtr MonitorFromPoint(System.Drawing.Point point, uint flags);
+    [DllImport("shcore.dll")] private static extern int GetDpiForMonitor(IntPtr monitor, int type, out uint dpiX, out uint dpiY);
 }

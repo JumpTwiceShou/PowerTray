@@ -1,8 +1,5 @@
 namespace LGSTrayCore.Managers;
-
-public interface IDeviceManager
-{
+public interface IDeviceManager {
     Task RediscoverDevicesAsync(CancellationToken cancellationToken);
-
     Task CheckHealthAsync(CancellationToken cancellationToken);
 }

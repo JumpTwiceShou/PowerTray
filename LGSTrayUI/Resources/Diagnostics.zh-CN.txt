@@ -1,0 +1,16 @@
+PowerTray 诊断包
+
+报告不支持的 Logitech 设备时，请附上 diagnostics.json。
+此诊断包会对 HID 路径、设备标识、序列号和原始 HID++ identity 响应做哈希处理，
+并且不会导出自定义别名明文。产品名称、产品 ID、usage page、接口编号、HID++ feature map 和电量探测结果会被保留，
+因为这些信息用于判断和新增设备支持。
+
+重要字段：
+- hidEnumeration：Windows 当前可见的所有 Logitech HID 端点。
+- unsupportedHidDevices：无法识别或无法打开的 Logitech HID 端点；不会列出其他厂商设备。
+- nativeDiscovery：PowerTrayHID 在发现设备时尝试过的路径。
+- nativeDiscovery[].failureReasons：设备或 session 被跳过的原因。
+- nativeDiscovery[].devices[].identity：0x0003 identity 的 unit id、model id、serial 和原始响应哈希，以及最终 identifier 来源。
+- nativeDiscovery[].devices[].featureMap：已识别设备暴露的 HID++ features。
+- nativeDiscovery[].centurion：Centurion report id、device address、bridge 和电量数据。
+- recognizedDevices：当前 UI 中显示的设备。

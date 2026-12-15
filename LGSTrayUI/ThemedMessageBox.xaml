@@ -1,0 +1,41 @@
+<Window x:Class="LGSTrayUI.ThemedMessageBox" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" SizeToContent="Height" WindowStyle="None"
+        ResizeMode="NoResize" AllowsTransparency="True" ShowInTaskbar="False" Background="Transparent"
+        Foreground="{DynamicResource TextBrush}" FontFamily="{DynamicResource UIFontFamily}" FontSize="{DynamicResource UIFontSize}">
+    <Window.Resources>
+        <Style TargetType="Button">
+            <Setter Property="MinHeight" Value="{DynamicResource UIInputMinHeight}"/>
+            <Setter Property="Background" Value="{DynamicResource ButtonBackgroundBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource ButtonBorderBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource ButtonTextBrush}"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template"><Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border BorderThickness="1" CornerRadius="8" Padding="{TemplateBinding Padding}"
+                        Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value></Setter>
+            <Style.Triggers>
+                <Trigger Property="IsDefault" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource AccentBrush}"/>
+                    <Setter Property="Foreground" Value="{DynamicResource NavigationSelectedTextBrush}"/>
+                </Trigger>
+                <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.45"/></Trigger>
+            </Style.Triggers>
+        </Style>
+    </Window.Resources>
+    <Border Margin="14" Padding="22" CornerRadius="10" BorderThickness="1" Background="{DynamicResource SurfaceBrush}"
+            BorderBrush="{DynamicResource BorderBrushSoft}">
+        <StackPanel>
+            <TextBlock x:Name="Heading" FontSize="{DynamicResource UIDialogTitleFontSize}" FontWeight="SemiBold"
+                       TextWrapping="Wrap" Margin="0,0,0,10"/>
+            <TextBlock x:Name="Body" TextWrapping="Wrap"/>
+            <TextBlock x:Name="Details" FontSize="{DynamicResource UIDialogDetailFontSize}" Margin="0,10,0,0"
+                       Foreground="{DynamicResource MutedTextBrush}" TextWrapping="Wrap"/>
+            <WrapPanel x:Name="Actions" HorizontalAlignment="Right" Margin="0,18,0,0"/>
+        </StackPanel>
+    </Border>
+</Window>
