@@ -51,47 +51,49 @@ Download an installer from the [latest Release page](https://github.com/JumpTwic
 
 ## Screenshots and Icon Demos
 
+These screenshots show PowerTray 1.6.0 with sample device data.
+
 ### General Settings
 
-Set the app language, theme, interface size, startup behavior, update checks, and the global numeric tray icon option.
+Choose a language, theme, and interface size. Under **System and tray**, configure startup, update checks, numeric battery icons, and what appears when you hover over a tray icon.
 
-<img src="Assets/readme/settings-general-en.png" alt="General settings in English" width="760">
+<img src="Assets/readme/settings-general-en.png" alt="General settings in English" width="864">
 
 ### General Settings in Dark Theme
 
 Dark mode uses the same layout and controls with a darker surface palette.
 
-<img src="Assets/readme/settings-general-dark-en.png" alt="Dark general settings in English" width="760">
+<img src="Assets/readme/settings-general-dark-en.png" alt="Dark general settings in English" width="864">
 
 ### Alert Settings
 
 Configure the default low-battery threshold, Windows notifications, tray-icon blinking, full-screen suppression, and quiet hours.
 
-<img src="Assets/readme/settings-alerts-en.png" alt="Alert settings in English" width="760">
+<img src="Assets/readme/settings-alerts-en.png" alt="Alert settings in English" width="864">
 
 ### Device Settings
 
-Each device can keep the global tray-display style or use its own battery display, threshold, notification, blink, alias, and pause settings.
+Expand a device card to set an alias, customize the tray icon, or change the low-battery threshold and alerts. You can pause alerts for an hour or until the next launch. Collapsed cards still show the battery level and last update time.
 
-<img src="Assets/readme/settings-devices-en.png" alt="Device settings in English" width="760">
+<img src="Assets/readme/settings-devices-en.png" alt="Device settings in English" width="864">
 
 ### Tray Indicator
 
-Tray tooltips show the current device name and battery percentage. Aliases are used in the UI and notification surfaces.
+PowerTray’s custom tooltip shows the device name and battery percentage on one line. If you set an alias, PowerTray uses it here and in notifications.
 
 | Device name | Alias |
 | --- | --- |
-| <img src="Assets/readme/tray-tooltip-device.png" alt="Tray tooltip with device name" width="320"> | <img src="Assets/readme/tray-tooltip-alias.png" alt="Tray tooltip with alias" width="160"> |
+| <img src="Assets/readme/tray-tooltip-device.png" alt="Mouse name and 82% charge" width="278"> | <img src="Assets/readme/tray-tooltip-alias.png" alt="Headset alias Studio and 39% charge" width="92"> |
 
 ### Multiple Device Icons
 
-![Multiple tray icons](Assets/multi_icon.png)
+<img src="Assets/multi_icon.png" alt="Mouse and headset tray icons" width="128">
 
 Selected devices can be shown as separate tray icons. When at least one device icon is selected, PowerTray hides the generic main tray icon.
 
 ### Numeric Battery Icon
 
-![Numeric battery icon](Assets/numerical_icon.png)
+<img src="Assets/numerical_icon.png" alt="Numeric tray icon showing 82%" width="64">
 
 Numeric mode displays the current battery percentage directly in the tray icon. The tray menu can control the global numeric display option or a device-specific override depending on which icon was right-clicked.
 
@@ -105,27 +107,25 @@ When a device reaches its configured low-battery threshold and tray blinking is 
 
 ### Reactive Icons
 
-![Device type icons](https://user-images.githubusercontent.com/24492062/138284660-95949372-c59a-4569-9545-0cfe0506d1fb.png)
+<img src="Assets/readme/device-types.png" alt="Mouse, keyboard and headset battery icons" width="192">
 
 Icons change by device type. Current UI assets include mouse, keyboard, and headset-style indicators.
 
-![Theme reactive icons](https://user-images.githubusercontent.com/24492062/138285048-ad229703-5c4e-430e-b107-c50eb341e46b.png)
+<img src="Assets/readme/theme-icons.png" alt="Mouse icon on light and dark taskbars" width="128">
 
 Tray icons react to the Windows light/dark theme.
 
-![Charging icon](Assets/charging_icon.png)
+<img src="Assets/charging_icon.png" alt="Mouse charging icon" width="64">
 
 Charging status is reflected when the device reports it through HID++.
 
 ### HTTP Server Demo
 
-![HTTP server index](Assets/server_index.png)
+<img src="Assets/server_index.png" alt="PowerTray device list with mouse and headset links" width="544">
 
-The local HTTP server exposes a simple device list and XML battery endpoint.
+Open `/devices` to list devices. Select a device ID such as `mouse-01` to see its battery data at `/device/mouse-01`.
 
-![HTTP XML result](https://user-images.githubusercontent.com/24492062/138281030-f40ba805-69bf-48ac-a126-6f58f9ca7828.png)
-
-Some icon and API demo images are reused from the upstream `LGSTrayBattery` README with thanks.
+<img src="Assets/server_xml.png" alt="XML response for mouse-01 showing 82% charge" width="544">
 
 ## Current Device Coverage
 

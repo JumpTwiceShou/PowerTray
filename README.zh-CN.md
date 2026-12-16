@@ -47,47 +47,49 @@ PowerTray は Logitech ワイヤレスデバイスのバッテリー状態を表
 
 ## 截图和图标演示
 
+以下截图来自 PowerTray 1.6.0，设备信息和电量均为示例数据。
+
 ### 常规设置
 
-可调整应用语言、主题、界面大小、开机启动、自动更新检查和全局托盘数字电量选项。
+可调整语言、主题和界面大小。在“系统与托盘”中，可设置开机自启动、自动检查更新、托盘电量百分比和悬浮显示方式。
 
-<img src="Assets/readme/settings-general-zh-CN.png" alt="中文常规设置" width="760">
+<img src="Assets/readme/settings-general-zh-CN.png" alt="中文常规设置" width="864">
 
 ### 深色主题常规设置
 
 深色主题保留相同布局和控制项，并使用更适合夜间显示的深色配色。
 
-<img src="Assets/readme/settings-general-dark-zh-CN.png" alt="中文深色常规设置" width="760">
+<img src="Assets/readme/settings-general-dark-zh-CN.png" alt="中文深色常规设置" width="864">
 
 ### 低电量提醒设置
 
 可设置默认低电量阈值、系统通知、托盘图标闪烁、全屏应用通知抑制和静音时段。
 
-<img src="Assets/readme/settings-alerts-zh-CN.png" alt="中文提醒设置" width="760">
+<img src="Assets/readme/settings-alerts-zh-CN.png" alt="中文提醒设置" width="864">
 
 ### 设备设置
 
-每个设备可以跟随全局托盘显示方式，也可以设置自己的数字电量显示、阈值、通知、闪烁、别名和暂停提醒。
+展开设备卡片，可以设置别名、托盘显示方式、低电量阈值和提醒方式。提醒可暂停 1 小时或暂停至下次启动。收起卡片后，仍能看到电量和上次更新时间。
 
-<img src="Assets/readme/settings-devices-zh-CN.png" alt="中文设备设置" width="760">
+<img src="Assets/readme/settings-devices-zh-CN.png" alt="中文设备设置" width="864">
 
 ### 托盘电量提示
 
-托盘 tooltip 会显示当前设备名称和电量百分比。设置别名后，界面和通知会使用别名。
+将鼠标悬停在托盘图标上，PowerTray 自定义悬浮卡会在同一行显示设备名称和电量百分比。设置别名后，悬浮卡和通知都会使用别名。
 
 | 设备名称 | 别名 |
 | --- | --- |
-| <img src="Assets/readme/tray-tooltip-device.png" alt="显示设备名称的托盘 tooltip" width="320"> | <img src="Assets/readme/tray-tooltip-alias.png" alt="显示别名的托盘 tooltip" width="160"> |
+| <img src="Assets/readme/tray-tooltip-device.png" alt="显示鼠标原名和 82% 电量的悬浮卡" width="278"> | <img src="Assets/readme/tray-tooltip-alias.png" alt="显示耳机别名 Studio 和 39% 电量的悬浮卡" width="92"> |
 
 ### 多设备图标
 
-![多设备托盘图标](Assets/multi_icon.png)
+<img src="Assets/multi_icon.png" alt="鼠标和耳机的托盘图标" width="128">
 
 选中的设备可以显示为独立托盘图标。当至少有一个设备图标被选中时，PowerTray 会隐藏通用主托盘图标。
 
 ### 数字电量图标
 
-![数字电量图标](Assets/numerical_icon.png)
+<img src="Assets/numerical_icon.png" alt="显示 82% 电量的数字托盘图标" width="64">
 
 数字模式会直接在托盘图标中显示当前电量百分比。右键菜单会根据当前右键的图标，在全局数字电量设置和单设备覆盖设置之间自动选择。
 
@@ -101,27 +103,25 @@ PowerTray は Logitech ワイヤレスデバイスのバッテリー状態を表
 
 ### 响应式图标
 
-![设备类型图标](https://user-images.githubusercontent.com/24492062/138284660-95949372-c59a-4569-9545-0cfe0506d1fb.png)
+<img src="Assets/readme/device-types.png" alt="鼠标、键盘和耳机的电量图标" width="192">
 
 图标会根据设备类型变化。当前 UI 资源包含鼠标、键盘和耳机风格的图标。
 
-![跟随主题的图标](https://user-images.githubusercontent.com/24492062/138285048-ad229703-5c4e-430e-b107-c50eb341e46b.png)
+<img src="Assets/readme/theme-icons.png" alt="浅色和深色任务栏上的鼠标图标" width="128">
 
 托盘图标会响应 Windows 浅色/深色主题。
 
-![充电图标](Assets/charging_icon.png)
+<img src="Assets/charging_icon.png" alt="鼠标充电图标" width="64">
 
 当设备通过 HID++ 上报充电状态时，托盘图标会反映充电状态。
 
 ### HTTP 服务演示
 
-![HTTP 设备列表](Assets/server_index.png)
+<img src="Assets/server_index.png" alt="PowerTray 的设备列表，包含鼠标和耳机链接" width="544">
 
-本地 HTTP 服务提供简单的设备列表和 XML 电量接口。
+打开 `/devices` 查看设备列表。点击设备 ID（如 `mouse-01`），即可在 `/device/mouse-01` 查看 XML 格式的电量数据。
 
-![HTTP XML 结果](https://user-images.githubusercontent.com/24492062/138281030-f40ba805-69bf-48ac-a126-6f58f9ca7828.png)
-
-部分图标和 API 演示图片沿用了上游 `LGSTrayBattery` README 的素材，在此致谢。
+<img src="Assets/server_xml.png" alt="mouse-01 的 XML 响应，电量为 82%" width="544">
 
 ## 当前设备覆盖
 

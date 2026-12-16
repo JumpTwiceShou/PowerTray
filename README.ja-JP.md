@@ -47,47 +47,49 @@ PowerTray は Logitech ワイヤレスデバイスのバッテリー状態を表
 
 ## スクリーンショットとアイコン例
 
+以下は PowerTray 1.6.0 の画面です。デバイス情報とバッテリー残量にはサンプルデータを使用しています。
+
 ### 一般設定
 
-言語、テーマ、表示サイズ、Windows 起動時の開始、自動更新確認、グローバルのトレイ数値表示を設定できます。
+言語、テーマ、表示サイズを選べます。**システムとトレイ**では、自動起動、更新の自動確認、バッテリー残量の数値表示、トレイのホバー表示を設定できます。
 
-<img src="Assets/readme/settings-general-ja-JP.png" alt="Japanese general settings" width="760">
+<img src="Assets/readme/settings-general-ja-JP.png" alt="一般設定" width="864">
 
 ### ダークテーマの一般設定
 
 ダークテーマでは、同じレイアウトと操作を暗い配色で利用できます。
 
-<img src="Assets/readme/settings-general-dark-ja-JP.png" alt="Japanese dark general settings" width="760">
+<img src="Assets/readme/settings-general-dark-ja-JP.png" alt="ダークテーマの一般設定" width="864">
 
 ### 低バッテリー通知設定
 
 既定の低バッテリーしきい値、Windows 通知、トレイアイコン点滅、全画面アプリ中の通知抑制、通知しない時間帯を設定できます。
 
-<img src="Assets/readme/settings-alerts-ja-JP.png" alt="Japanese alert settings" width="760">
+<img src="Assets/readme/settings-alerts-ja-JP.png" alt="通知設定" width="864">
 
 ### デバイス設定
 
-各デバイスはグローバルのトレイ表示設定に従うことも、デバイス別に数値表示、しきい値、通知、点滅、表示名、通知の一時停止を設定することもできます。
+デバイスのカードを展開すると、表示名、トレイアイコンの表示方法、低バッテリーのしきい値、通知方法を変更できます。通知は 1 時間または次回起動まで一時停止できます。折りたたんでも残量と最終更新時刻を確認できます。
 
-<img src="Assets/readme/settings-devices-ja-JP.png" alt="Japanese device settings" width="760">
+<img src="Assets/readme/settings-devices-ja-JP.png" alt="マウスとヘッドセットのデバイス設定" width="864">
 
 ### トレイ表示
 
-トレイの tooltip には現在のデバイス名とバッテリー残量が表示されます。表示名を設定した場合、UI と通知ではその名前が使われます。
+PowerTray のカスタム表示では、トレイアイコンにマウスポインターを合わせると、デバイス名と残量が 1 行に表示されます。表示名を設定すると、ホバー表示と通知にはその名前が使われます。
 
 | デバイス名 | 表示名 |
 | --- | --- |
-| <img src="Assets/readme/tray-tooltip-device.png" alt="Tray tooltip with device name" width="320"> | <img src="Assets/readme/tray-tooltip-alias.png" alt="Tray tooltip with alias" width="160"> |
+| <img src="Assets/readme/tray-tooltip-device.png" alt="マウスのデバイス名と残量 82% の表示" width="278"> | <img src="Assets/readme/tray-tooltip-alias.png" alt="ヘッドセットの表示名 Studio と残量 39% の表示" width="92"> |
 
 ### 複数デバイスのアイコン
 
-![Multiple tray icons](Assets/multi_icon.png)
+<img src="Assets/multi_icon.png" alt="マウスとヘッドセットのトレイアイコン" width="128">
 
 選択したデバイスは個別のトレイアイコンとして表示できます。少なくとも 1 つのデバイスアイコンを表示している場合、PowerTray は汎用のメイントレイアイコンを隠します。
 
 ### 数値バッテリーアイコン
 
-![Numeric battery icon](Assets/numerical_icon.png)
+<img src="Assets/numerical_icon.png" alt="残量 82% を示す数値アイコン" width="64">
 
 数値モードでは、現在のバッテリー残量をトレイアイコン内に直接表示します。右クリックしたアイコンに応じて、トレイメニューはグローバル設定またはデバイス別の上書き設定を切り替えます。
 
@@ -95,33 +97,31 @@ PowerTray は Logitech ワイヤレスデバイスのバッテリー状態を表
 
 | マウス | キーボード | ヘッドセット |
 | --- | --- | --- |
-| <img src="Assets/readme/low-battery-mouse.png" alt="Mouse low-battery alert icon" width="64"> | <img src="Assets/readme/low-battery-keyboard.png" alt="Keyboard low-battery alert icon" width="64"> | <img src="Assets/readme/low-battery-headset.png" alt="Headset low-battery alert icon" width="64"> |
+| <img src="Assets/readme/low-battery-mouse.png" alt="マウスの低バッテリー通知" width="64"> | <img src="Assets/readme/low-battery-keyboard.png" alt="キーボードの低バッテリー通知" width="64"> | <img src="Assets/readme/low-battery-headset.png" alt="ヘッドセットの低バッテリー通知" width="64"> |
 
 デバイスが設定した低バッテリーしきい値に達し、トレイアイコンの点滅が有効な場合、PowerTray は通常のアイコンと赤いバッテリー通知アイコンを交互に表示します。マウス、キーボード、ヘッドセットの形はそのまま残るため、どのデバイスのバッテリーが少ないかをすぐ確認できます。
 
 ### 反応型アイコン
 
-![Device type icons](https://user-images.githubusercontent.com/24492062/138284660-95949372-c59a-4569-9545-0cfe0506d1fb.png)
+<img src="Assets/readme/device-types.png" alt="マウス、キーボード、ヘッドセットのバッテリーアイコン" width="192">
 
-アイコンはデバイス種別に応じて変わります。現在の UI assets はマウス、キーボード、ヘッドセット風のアイコンに対応しています。
+アイコンの形はデバイスの種類によって変わります。左からマウス、キーボード、ヘッドセットです。
 
-![Theme reactive icons](https://user-images.githubusercontent.com/24492062/138285048-ad229703-5c4e-430e-b107-c50eb341e46b.png)
+<img src="Assets/readme/theme-icons.png" alt="ライトテーマとダークテーマでのマウスアイコン" width="128">
 
 トレイアイコンは Windows のライト/ダークテーマに追従します。
 
-![Charging icon](Assets/charging_icon.png)
+<img src="Assets/charging_icon.png" alt="充電中のマウスアイコン" width="64">
 
 デバイスが HID++ 経由で充電状態を報告する場合、充電中の表示になります。
 
 ### HTTP サーバーデモ
 
-![HTTP server index](Assets/server_index.png)
+<img src="Assets/server_index.png" alt="マウスとヘッドセットへのリンクを含むデバイス一覧" width="544">
 
-ローカル HTTP サーバーは、シンプルなデバイス一覧と XML バッテリー endpoint を提供します。
+`/devices` でデバイス一覧を開きます。たとえば、デバイス ID の `mouse-01` を選ぶと、`/device/mouse-01` でバッテリー情報を XML 形式で確認できます。
 
-![HTTP XML result](https://user-images.githubusercontent.com/24492062/138281030-f40ba805-69bf-48ac-a126-6f58f9ca7828.png)
-
-一部のアイコンと API デモ画像は、上流の `LGSTrayBattery` README から再利用しています。
+<img src="Assets/server_xml.png" alt="残量 82% を示す mouse-01 の XML 応答" width="544">
 
 ## 現在のデバイス対応状況
 
